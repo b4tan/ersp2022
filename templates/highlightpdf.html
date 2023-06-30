@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/highlightpdf.css') }}">
+    <link rel="preconnect" href="https://rsms.me/">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.8.335/pdf.min.js"></script>
+    <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
+    <title>Not Sure What to Name This</title>
+  </head>
+  <body>
+      <div class="title">
+        <div class="title-text">No Longer ISPO Assistant</div>
+        <div class="title-text2"> Add annotations to the dataset! Prompt the questions and highlight the relevant answer. </div>
+      </div>
+      <div class="panels">
+        <div class="panel">
+            <form id="annotationbox">
+                <p class="subtitle">Context: </p> <!-- this part we have to display the text highlighted-->
+                <input type="text" id="context" class="text-box">
+                <p class="subtitle">Question: </p>
+                <input type="text" id="question" class="text-box">
+                <p class="subtitle">Answer: </p>
+                <input type="text" id="answer" ckass="text-box"> <!-- this part we have to display the text highlighted-->
+            </form>
+            <div class="button-div">
+              <button id="send" class="button-text">Annotate</button>
+              <button id="prev" class="button-text">Previous PDF</button>
+              <button id="next" class="button-text">Next PDF</button>
+            </div>
+        </div>
+        <div class="pdf-panel">
+          <div class="pdf-container">
+            <canvas id="pdfViewer"></canvas>
+          </div>
+        </div>
+      </div>
+    <script src="{{ url_for('static', filename='js/highlightpdf.js') }}"></script>
+  </body>
+</html>

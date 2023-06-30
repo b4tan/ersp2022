@@ -1,0 +1,179 @@
+from flask import Flask, Response, request, render_template, send_file, make_response, jsonify, url_for
+from io import BytesIO
+from werkzeug.utils import secure_filename
+import logging
+from zipfile import ZipFile
+import fitz
+import csv
+import os
+#import database
+import model
+
+app = Flask(__name__)
+app.logger.setLevel(logging.DEBUG)
+
+# Models will be stored in instance foler
+MODELS_DIR = os.path.join(app.instance_path, 'models')
+if not os.path.exists(MODELS_DIR):
+    raise Exception('Missing $APP_ROOT/instance/models ' +
+    'directory, which should contain base models. You can ' +
+    'find it at: github.com/dummylinklol')
+BASE_ROBERTA = os.path.join(MODELS_DIR, 'base/roberta')
+BASE_IMPIRA = os.path.join(MODELS_DIR, 'base/impira')
+
+class PDF:
+    def __init__(self, byt, con, bbx, ps):
+        self.bytes = byt
+        self.context = con
+        self.bbox = bbx
+        self.page_size = ps
+
+# When should this be created?
+# Possibly on login?
+class Session:
+    def __init__(self, session_id):
+        self.session_id = session_id
+        self.pdfs = []
+        self.model = None
+        self.tokenizer = None
+    def add_pdf(self, pdf):
+        self.pdfs.append(pdf)
+    def len_pdfs(self):
+        return len(self.pdfs)
+    def add_model(self, architecture):
+        if architecture == 'roberta':
+            self.model, self.tokenizer = model.load_model('roberta', BASE_ROBERTA)
+        elif architecture == 'impira':
+            self.model, self.tokenizer = model.load_model('impira', BASE_IMPIRA)
+        raise Exception('Invalid architecture!')
+
+# Global dict
+session_dict = {}
+
+@app.after_request
+def disable_caching(response):
+    response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+    response.headers['Pragma'] = 'no-cache'
+    response.headers['Expires'] = '0'
+    return response
+
+@app.route('/login')
+def login():
+    return render_template('login.html')
+
+@app.route('/')
+def index():
+    return render_template('home.html')
+
+@app.route('/annotate', methods=['GET', 'POST'])
+def annotate_upload():
+    if request.method == 'GET':
+        return render_template('annotate.html')
+    
+    # Dummy login
+    # Session_id would be stored in flask session (cookies)
+    curr_session_id = 'dummy_session'
+    session_dict[curr_session_id] = Session(curr_session_id)
+
+    # PDFs needed to get bbox
+    file = request.files['pdfs']
+    filename = secure_filename(file.filename)
+
+    # Saves one or more PDFs to global dict
+    bad_pdf_msg = ""
+    if filename.endswith('.pdf'):
+        file_bytes = file.read()
+        file.close()
+        cont, bb, ps = context_bbox_ps(file_bytes)
+        if len(cont) == 0:
+            return error('Cannot read that PDF!')
+        session_dict[curr_session_id].add_pdf(PDF(file_bytes, cont, bb, ps))
+        return success(f'{bad_pdf_msg}')
+
+    elif filename.endswith('.zip'):
+        with ZipFile(file, 'r') as input_zip:
+            for subfile in [x for x in input_zip.namelist() if '__MACOSX/' not in x]:
+                if subfile.endswith('.pdf'):
+                    with input_zip.open(subfile) as curr_pdf:
+                        file_bytes = curr_pdf.read()
+                        cont, bb, ps = context_bbox_ps(file_bytes)
+                        if len(cont) == 0:
+                            bad_pdf_msg += f'{secure_filename(subfile)}'
+                        else:
+                            session_dict[curr_session_id].add_pdf(PDF(file_bytes, cont, bb, ps))
+                else:
+                    bad_pdf_msg += f'{subfile}'
+        # Whole ZIP broken
+        if not session_dict[curr_session_id].len_pdfs():
+            return error('Cannot read any files in ZIP!')
+        return success(f'{bad_pdf_msg}')
+    
+    return error('Incorrect file type!')
+
+@app.route('/annotate/<int:index>', methods=['GET', 'POST'])
+def annotate_pdf(index):
+    if request.method == 'GET':
+        if 0 <= index < session_dict['dummy_session'].len_pdfs():
+            pdf_bytes = session_dict['dummy_session'].pdfs[index].bytes
+            return success(pdf_bytes)
+        return error("PDF doesn't exist!")
+    
+    # POST
+    # This can't be tested on the server so
+    # test this locally with your own db!
+    curr_session_id = 'dummy_session'
+
+    # Nones are temporary
+
+    # database.saveAnnotations(
+    #     session_id=curr_session_id,
+    #     con=session_dict[curr_session_id].pdfs[index].context,
+    #     que=None,
+    #     ans=None,
+    #     bbx=session_dict[curr_session_id].pdfs[index].bbox,
+    #     ps=session_dict[curr_session_id].pdfs[index].page_size
+    # )
+    # database.incrementNumDocs(curr_session_id)
+
+    # Is there a condition where this might fail?
+    return success('Annotations saved!')
+
+@app.route('/annotate/get_all')
+def get_CSV():
+    # csv_data = database.downloadCSV('dummy_session')
+    # with BytesIO() as outf:
+    #     w = csv.writer(outf)
+    #     w.writerows(csv_data)
+    #     outf.seek(0)
+    #     return send_file(outf, as_attachment=True,
+    #                         mimetype='text/csv',
+    #                         download_name='annotations.csv')
+    return
+
+# testing purposes - bryant
+@app.route('/highlight')
+def highlight():
+    return render_template('highlightpdf.html')
+
+# Helper functions
+def error(message):
+    return jsonify({'error': message}), 400
+def success(message):
+    return jsonify({'success': message}), 200
+# Get context, bbox, page size
+def context_bbox_ps(file_bytes):
+    with fitz.open(stream=file_bytes, filetype="pdf") as doc:
+        text = ""
+        word_info = []
+        ps = [0, 0]
+        for i, page in enumerate(doc):
+            text += page.get_text()
+            ps[0] = max(ps[0], page.mediabox.x1)
+            ps[1] = max(ps[1], page.mediabox.y1)
+            word_info.extend([word[:5] for word in page.get_text("words")])
+
+    print(f'New annots added -- page_size: {repr(ps)}')
+    return text, word_info, ps
+
+if __name__ == "__main__":
+    app.run(host='0.0.0.0', port=8102) 

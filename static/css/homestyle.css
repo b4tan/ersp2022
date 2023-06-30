@@ -1,0 +1,141 @@
+:root { font-family: 'Inter', sans-serif; }
+@supports (font-variation-settings: normal) {
+  :root { font-family: 'Inter var', sans-serif; }
+}
+
+* {
+    margin: 0;
+}
+
+body {
+  width: 100vw;
+  height: 100vh;
+  background-color: #e8eaed;
+  display: flex;
+  flex-direction: column;
+  gap: 0px;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: auto;
+}
+
+button {
+  background: #002053;
+  border-radius: 10px;
+  border-style: solid;
+  border-color: #ffffff;
+  border-width: 2px;
+  display: flex;
+  flex-direction: row;
+  gap: 0px;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 48%;
+  height: 40%;
+  position: relative;
+}
+
+button:hover {
+  background-image: linear-gradient(rgb(0 0 0/80%) 0 0);
+}
+
+.title {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 100%;
+  height: 20%;
+  position: relative;
+  overflow: hidden;
+}
+.title-text {
+  color: #000000;
+  text-align: center;
+  font: 600 43px "Inter", sans-serif;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.title-text2 {
+  color: #000000;
+  text-align: center;
+  font: 400 21px "Inter", sans-serif;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.panels {
+  display: flex;
+  flex-direction: row;
+  gap: 40px;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 100%;
+  height: 80%;
+  position: relative;
+  overflow: hidden;
+}
+.description-text {
+  color: #000000;
+  text-align: center;
+  font: 400 21px "Inter", sans-serif;
+  position: relative;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.button-text {
+  color: #ffffff;
+  text-align: center;
+  font: 500 26px "Inter", sans-serif;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.panel {
+  background: #ffffff;
+  border-radius: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 0px;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 25%;
+  height: 87%;
+  position: relative;
+  box-shadow: 0px 7px 5px 0px rgba(0, 0, 0, 0.25);
+}
+.description-div {
+  padding: 0px 40px 0px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  flex: 1;
+  position: relative;
+}
+.button-div {
+  padding: 0px 40px 0px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  flex-shrink: 0;
+  height: 20%;
+  position: relative;
+}

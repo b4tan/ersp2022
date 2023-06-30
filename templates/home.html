@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/homestyle.css') }}">
+    <link rel="preconnect" href="https://rsms.me/">
+    <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
+    <title>Not Sure What to Name This</title>
+  </head>
+  <body>
+      <div class="title">
+        <div class="title-text">No Longer ISPO Assistant</div>
+        <div class="title-text2"> Develop a question answering model to answer questions for your PDFs! </div>
+      </div>
+      <div class="panels">
+        <div class="panel">
+          <div class="description-div">
+            <img src="/static/img/annotate-svg.svg" width="135" height="135">
+            <div class="description-text"> Upload your PDFs and choose your question-answer pairs! </div>
+          </div>
+          <div class="button-div">
+            <button class="button-text" onclick="location.href='/annotate';">Annotate</button>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="description-div">
+            <img src="/static/img/teach-svg.svg" width="135" height="135">
+            <div class="description-text"> Teach your model to answer questions based on your examples! </div>
+          </div>
+          <div class="button-div">
+            <button class="button-text" onclick="location.href='/train';">Train</button>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="description-div">
+            <img src="/static/img/answer-svg.svg" width="135" height="135">
+            <div class="description-text" onclick="location.href='/predict';"> Ask your model new questions and see how it performs! </div>
+          </div>
+          <div class="button-div">
+            <button class="button-text">Predict</button>
+          </div>
+        </div>
+      </div>
+  </body>
+</html>

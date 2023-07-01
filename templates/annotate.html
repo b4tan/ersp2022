@@ -11,26 +11,27 @@
     <title>Not Sure What to Name This</title>
   </head>
   <body>
-    <div class="title">
-      <div class="title-text">No Longer ISPO Assistant</div>
-      <div class="title-text2"> Develop a question answering model to answer questions for your PDFs! </div>
-    </div>
     <div class="panels">
       <div class="panel">
           <!-- ANNOT STUFF -->
-          <form id="uploadForm">
-              <input type="file" id="uploadPDF" name="pdfs">
-              <p>PDF or ZIP file</p>
-              <button type="submit" id="uploadBtn">UPLOAD</button>
-          </form>
+          <div id="uploadMode">
+            <form id="uploadForm">
+                <input type="file" id="uploadPDF" name="pdfs">
+                <p>PDF or ZIP file</p>
+                <button type="submit" id="uploadBtn">UPLOAD</button>
+            </form>
+          </div>
+          <div id="annotMode">
+            <button id="annotateBtn">ANNOTATE!</button>
+          </div>
       </div>
       <div class="panel">
           <!-- PDF CANVAS -->
-          <canvas id="pdfCanvas"></canvas>
+          <div id="pdfContainer"></div>
       </div>
     </div>
-    <script src="{{ url_for('static', filename='js/annotate.js') }}"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.7.12/dist/sweetalert2.all.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.8.335/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.7.107/pdf.min.js"></script>
+    <script src="{{ url_for('static', filename='js/annotate.js') }}"></script>
   </body>
 </html>

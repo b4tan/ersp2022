@@ -1,59 +1,136 @@
 const form = document.getElementById('uploadForm');
 const file = document.getElementById('uploadPDF');
 
+var pdfjsLib = window['pdfjs-dist/build/pdf'];
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.7.107/pdf.worker.min.js';
+
 form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    if(file.value === '') {
-        Swal.fire({icon: 'error', text: 'No file!'});
+    if (file.value === '') {
+        Swal.fire({ icon: 'error', text: 'No file!' });
         return;
     }
-    if(!file.files[0].name.endsWith('.pdf') &&
-       !file.files[0].name.endsWith('.zip')) {
-        Swal.fire({icon: 'error', text: 'Wrong file type!'});
+    if (!file.files[0].name.endsWith('.pdf') &&
+        !file.files[0].name.endsWith('.zip')) {
+        Swal.fire({ icon: 'error', text: 'Wrong file type!' });
         return;
     }
-
-    console.log(form)
     const formData = new FormData(form);
     const response = await fetch('/annotate', {
         method: 'POST',
         body: formData
     });
-
-    console.log(formData)
-    
     if (!(response.status === 200)) {
         const errorResponse = await response.json();
         const errorMessage = errorResponse.error;
-        Swal.fire({icon: 'error', text: errorMessage});
+        Swal.fire({ icon: 'error', text: errorMessage});
         return;
     }
 
-    let canvas = document.getElementById('pdfCanvas');
-    let pdfURL = '../static/test/3_Redacted.pdf';
-    let pageNumber = 1; // Page number to render
-    let textSelection = { start: null, end: null };
+    // Uploading was a success
 
-    // Load the PDF document
-    pdfjsLib.getDocument(pdfURL).promise.then(function (pdfDoc) {
-    // Fetch the desired page
-    return pdfDoc.getPage(pageNumber);
-    }).then(function (page) {
-    // Set up canvas context
-    let context = canvas.getContext('2d');
-    let viewport = page.getViewport({ scale: 1.3 });
-    canvas.width = viewport.width;
-    canvas.height = viewport.height;
+    const pdfContainer = document.getElementById('pdfContainer')
+    let currentDoc = null;
+    let currentIndex = 0;
 
-    // Render the page onto the canvas
-    page.render({
-    canvasContext: context,
-    viewport: viewport
+    function get_pdf(index) {
+        return new Promise((resolve, reject) => {
+            fetch('/annotate/' + index)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error("Couldn't find PDF");
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    const pdf_bytes = atob(data.success);
+                    pdfjsLib.getDocument({ data: pdf_bytes }).promise.then(pdf => {
+                        pdfContainer.innerHTML = '';
+                        currentDoc = pdf;
+                        for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+                            renderPage(pageNum);
+                        }
+                    });
+                    resolve(true);
+                })
+                .catch(error => {
+                    resolve(false);
+                });
+        });
+    }
+    function renderPage(pageNumber) {
+        if (!pdfContainer.querySelector(`.page-container[data-page-number="${pageNumber}"]`)) {
+            const pageContainer = document.createElement("div");
+            pageContainer.classList.add("page-container");
+            pageContainer.dataset.pageNumber = pageNumber;
+            pdfContainer.appendChild(pageContainer);
+
+            currentDoc.getPage(pageNumber).then(function (page) {
+                // Viewport just gets dimensions of source PDF
+                const viewport = page.getViewport({ scale: 1 });
+                const scaling = pdfContainer.offsetWidth / viewport.width;
+                const scaledViewport = page.getViewport({ scale: scaling });
+
+                const canvas = document.createElement("canvas");
+                canvas.style.display = "block";
+                canvas.height = scaledViewport.height;
+                canvas.width = scaledViewport.width;
+                canvas.style.paddingBottom = '10px';
+                pageContainer.appendChild(canvas);
+
+                const renderContext = {
+                    canvasContext: canvas.getContext("2d"),
+                    viewport: scaledViewport,
+                };
+                page.render(renderContext).promise;
+            });
+        }
+        else {
+            pdfContainer.querySelector(`.page-container[data-page-number="${pageNumber}"]`).scrollIntoView();
+        }
+    }
+
+    // Render first PDF
+    console.log('GET1');
+    get_pdf(currentIndex)
+        .then(result => {
+            if (!result) {
+                Swal.fire({icon: 'error', text: 'PDF ' + currentIndex + " couldn't be found."});
+            }
+        });
+
+    // Button Handling
+    const annotateBtn = document.getElementById("annotateBtn");
+    annotateBtn.addEventListener("click", function () {
+        push_annots(currentIndex);
     });
-    });
 
+    function push_annots(index) {
+        fetch('/annotate/' + index, {
+            method: 'POST'
+        })
+            .then(response => {
+                if (!(response.ok)) {
+                    Swal.fire({icon: 'error', text: "Annotations couldn't be saved!"});
+                    return;
+                }
+                return response.json();
+            })
+            .then(data => {
+                // Move onto next PDF
+                console.log('GET2')
+                get_pdf(index + 1)
+                    .then(result => {
+                        if (result) {
+                            currentIndex++;
+                        }
+                        else {
+                            Swal.fire({icon: 'error', text: 'You have reach the last PDF!'})
+                        }
+                    })
+            });
+    }
     return;
-
 });
 
 /*

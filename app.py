@@ -1,12 +1,13 @@
 from flask import Flask, Response, request, render_template, send_file, make_response, jsonify, url_for
 from io import BytesIO
+from base64 import b64encode
 from werkzeug.utils import secure_filename
 import logging
 from zipfile import ZipFile
 import fitz
 import csv
 import os
-#import database
+import database
 import model
 
 app = Flask(__name__)
@@ -115,40 +116,37 @@ def annotate_pdf(index):
     if request.method == 'GET':
         if 0 <= index < session_dict['dummy_session'].len_pdfs():
             pdf_bytes = session_dict['dummy_session'].pdfs[index].bytes
-            return success(pdf_bytes)
+            return success(b64encode(pdf_bytes).decode('utf-8'))
         return error("PDF doesn't exist!")
     
     # POST
-    # This can't be tested on the server so
-    # test this locally with your own db!
     curr_session_id = 'dummy_session'
 
     # Nones are temporary
 
-    # database.saveAnnotations(
-    #     session_id=curr_session_id,
-    #     con=session_dict[curr_session_id].pdfs[index].context,
-    #     que=None,
-    #     ans=None,
-    #     bbx=session_dict[curr_session_id].pdfs[index].bbox,
-    #     ps=session_dict[curr_session_id].pdfs[index].page_size
-    # )
-    # database.incrementNumDocs(curr_session_id)
+    database.saveAnnotations(
+        session_id=curr_session_id,
+        con=session_dict[curr_session_id].pdfs[index].context,
+        que=None,
+        ans=None,
+        bbx=session_dict[curr_session_id].pdfs[index].bbox,
+        ps=session_dict[curr_session_id].pdfs[index].page_size
+    )
+    database.incrementNumDocs(curr_session_id)
 
     # Is there a condition where this might fail?
     return success('Annotations saved!')
 
 @app.route('/annotate/get_all')
 def get_CSV():
-    # csv_data = database.downloadCSV('dummy_session')
-    # with BytesIO() as outf:
-    #     w = csv.writer(outf)
-    #     w.writerows(csv_data)
-    #     outf.seek(0)
-    #     return send_file(outf, as_attachment=True,
-    #                         mimetype='text/csv',
-    #                         download_name='annotations.csv')
-    return
+    csv_data = database.downloadCSV('dummy_session')
+    with BytesIO() as outf:
+        w = csv.writer(outf)
+        w.writerows(csv_data)
+        outf.seek(0)
+        return send_file(outf, as_attachment=True,
+                            mimetype='text/csv',
+                            download_name='annotations.csv')
 
 # testing purposes - bryant
 @app.route('/highlight')

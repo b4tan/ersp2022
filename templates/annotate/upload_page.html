@@ -1,0 +1,15 @@
+{% extends 'annotate/annotate.html' %}
+
+{% block head %}
+<title>File Upload</title>
+{% endblock %}
+
+{% block body %}
+<div id="uploadMode" class="flex items-center justify-center min-h-screen">
+    <form id="uploadForm" class="bg-white shadow-md rounded px-8 pt-6 pb-8 mb-4">
+        <input type="file" id="uploadFile" name="pdfs" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline mb-4" accept=".pdf,.zip">
+        <p class="block text-gray-700 text-sm font-bold mb-2">PDF or ZIP file</p>
+        <button type="submit" id="uploadBtn" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">UPLOAD</button>
+    </form>
+</div>
+{% endblock %}

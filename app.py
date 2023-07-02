@@ -68,10 +68,15 @@ def login():
 def index():
     return render_template('home.html')
 
-@app.route('/annotate', methods=['GET', 'POST'])
-def annotate_upload():
+@app.route('/upload_page')
+def upload_page():
+    return render_template('annotate/upload_page.html')
+
+@app.route('/annotate', methods=['GET','POST'])
+def upload():
     if request.method == 'GET':
-        return render_template('annotate.html')
+        return render_template('annotate/annotate_page.html')
+    
     
     # Dummy login
     # Session_id would be stored in flask session (cookies)
@@ -114,7 +119,7 @@ def annotate_upload():
     return error('Incorrect file type!')
 
 @app.route('/annotate/<int:index>', methods=['GET', 'POST'])
-def annotate_pdf(index):
+def annotate(index):
     if request.method == 'GET':
         if 0 <= index < session_dict['dummy_session'].len_pdfs():
             pdf_bytes = session_dict['dummy_session'].pdfs[index].bytes
@@ -156,6 +161,7 @@ def highlight():
     return render_template('highlightpdf.html')
 
 # Helper functions
+
 def error(message):
     return jsonify({'error': message}), 400
 def success(message):

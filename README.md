@@ -23,7 +23,10 @@ to your computer, which I found to be the easiest way to start and stop the app.
 
 In Docker Desktop, you should see a runnning Docker container called `ersp`. Within it, there should be `app` and `mysql-db` containers. If you make changes to the source code, just restart the `app` container by pressing the three vertical dots and Restart button.
 
-Notice that you can independently restart the app and database, or both. You don't have to restart the database to restart the app, but if you do restart the database all data will be lost.
+Notice that you can independently restart the app and database, or both. You don't have to restart the database to restart the app. 
+
+**IMPORTANT!**
+Restarting the database without deleting and recreating the container will keep all your data. If you need to start with a clean database, delete your containers and start over!
 
 The app defaults to port 8102.
 

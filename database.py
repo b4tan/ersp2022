@@ -1,71 +1,45 @@
 from sqlalchemy import create_engine, Column, String, Integer
 from sqlalchemy.orm import sessionmaker, declarative_base
-from sqlalchemy.dialects.mysql import LONGTEXT, TEXT, TINYTEXT, SMALLINT
+from sqlalchemy.dialects.mysql import LONGTEXT, TEXT, TINYTEXT, SMALLINT, INTEGER
 from ast import literal_eval
 from datasets import Dataset
 import fitz
 
-engine = create_engine('mysql+mysqlconnector://root:root@mysql-db:3306/ersp', echo=True)
-
-# Remove in the future!
-from sqlalchemy import MetaData, Table
-meta = MetaData()
-
-annots = Table(
-    'annotations', meta,
-    Column('session_id', String(64), primary_key=True),
-    Column('context', LONGTEXT),
-    Column('question', TEXT),
-    Column('answer', TEXT),
-    Column('bbox', LONGTEXT),
-    Column('page_size', TINYTEXT),
-)
-
-ndocs = Table(
-    'num_docs', meta,
-    Column('session_id', String(64), primary_key=True),
-    Column('docs', SMALLINT),
-)
-
-mods = Table(
-    'models', meta,
-    Column('session_id', String(64), primary_key=True),
-    Column('model_id', String(64)),
-    Column('architecture', TINYTEXT),
-    Column('save_path', TEXT),
-)
-
-meta.create_all(engine)
-# Remove in the future!
-
 Base = declarative_base()
-Base.metadata.create_all(engine)
 
-# NOT the same as the session id.
+class Annotation(Base):
+    __tablename__ = 'annotations'
+    id = Column(INTEGER, primary_key=True, autoincrement=True, nullable=False)
+    session_id = Column(String(64), nullable=False)
+    context = Column(LONGTEXT, nullable=False)
+    question = Column(TEXT, nullable=False)
+    answer = Column(TEXT, nullable=False)
+    bbox = Column(LONGTEXT, nullable=False)
+    page_size = Column(TINYTEXT, nullable=False)
+    #pdf_hash = Column(String(64), nullable=False)
+
+class numDocs(Base):
+    __tablename__ = 'num_docs'
+    session_id = Column(String(64), primary_key=True, nullable=False)
+    docs = Column(SMALLINT, nullable=False)
+
+class Model(Base):
+    __tablename__ = 'models'
+    session_id = Column(String(64), nullable=False)
+    model_id = Column(String(64), primary_key=True, nullable=False)
+    architecture = Column(TINYTEXT, nullable=False)
+    save_path = Column(TEXT, nullable=False)
+
+engine = create_engine('mysql+mysqlconnector://root:root@mysql-db:3306/ersp', echo=True)
+Base.metadata.bind = engine
+
+# NOT the same as the session_id.
 # Needed for database manipulation.
 Session = sessionmaker(bind=engine)
 session = Session()
 
-class Annotation(Base):
-    __tablename__ = 'annotations'
-    session_id = Column(String(64), primary_key=True)
-    context = Column(LONGTEXT)
-    question = Column(TEXT)
-    answer = Column(TEXT)
-    bbox = Column(LONGTEXT)
-    page_size = Column(TINYTEXT)
-
-class numDocs(Base):
-    __tablename__ = 'num_docs'
-    session_id = Column(String(64), primary_key=True)
-    docs = Column(SMALLINT)
-
-class Model(Base):
-    __tablename__ = 'models'
-    session_id = Column(String(64), primary_key=True)
-    model_id = Column(String(64))
-    architecture = Column(TINYTEXT)
-    save_path = Column(TEXT)
+# Creates tables if they don't exist
+Base.metadata.create_all(engine)
 
 def saveAnnotations(session_id, con, que, ans, bbx, ps):
     # While there may be multiple annotations to a
@@ -82,7 +56,7 @@ def saveAnnotations(session_id, con, que, ans, bbx, ps):
                {'text': [con[10:20]], 'answer_start': [10]}]
 
     entries = [Annotation(
-        session_id=session_id,
+        session_id = session_id,
         context = con,
         question = q,
         answer = repr(a),
@@ -90,8 +64,12 @@ def saveAnnotations(session_id, con, que, ans, bbx, ps):
         page_size = repr(ps)
         ) for q, a in zip(que, ans)]
     
-    session.add_all(entries)
-    session.commit()
+    try:
+        session.add_all(entries)
+        session.commit()
+        return True
+    except:
+        return False
 
 def incrementNumDocs(session_id):
     item = session.query(numDocs).filter_by(session_id=session_id).first()
@@ -105,6 +83,13 @@ def incrementNumDocs(session_id):
 def downloadCSV(session_id):
     data = session.query(Annotation).filter_by(session_id=session_id).all()
     return [[item.context, item.question, item.answer, item.bbox, item.page_size] for item in data]
+
+# def findPdfHash(hash):
+#     annots = session.query(Annotation).filter_by(pdf_hash=hash).all()
+#     return {
+#         'question': [item.question for item in annots],
+#         'answer': [item.answer for item in annots]
+#     }
 
 def train(session_ids, architecture):
 

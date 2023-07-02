@@ -1,6 +1,7 @@
 from flask import Flask, Response, request, render_template, send_file, make_response, jsonify, url_for
 from io import BytesIO
 from base64 import b64encode
+from hashlib import sha256
 from werkzeug.utils import secure_filename
 import logging
 from zipfile import ZipFile
@@ -88,6 +89,11 @@ def annotate_upload():
         cont, bb, ps = context_bbox_ps(file_bytes)
         if len(cont) == 0:
             return error('Cannot read that PDF!')
+        
+        # Example of PDF hashing
+        print('HASHING: ' + sha256(file_bytes).hexdigest())
+
+        
         session_dict[curr_session_id].add_pdf(PDF(file_bytes, cont, bb, ps))
         return success(f'{bad_pdf_msg}')
 
@@ -123,8 +129,7 @@ def annotate_pdf(index):
     curr_session_id = 'dummy_session'
 
     # Nones are temporary
-
-    database.saveAnnotations(
+    saved = database.saveAnnotations(
         session_id=curr_session_id,
         con=session_dict[curr_session_id].pdfs[index].context,
         que=None,
@@ -132,10 +137,10 @@ def annotate_pdf(index):
         bbx=session_dict[curr_session_id].pdfs[index].bbox,
         ps=session_dict[curr_session_id].pdfs[index].page_size
     )
-    database.incrementNumDocs(curr_session_id)
-
-    # Is there a condition where this might fail?
-    return success('Annotations saved!')
+    if saved:
+        database.incrementNumDocs(curr_session_id)
+        return success('Annotations saved!')
+    return error('Annotation saving failed!')
 
 @app.route('/annotate/get_all')
 def get_CSV():
@@ -158,6 +163,12 @@ def error(message):
     return jsonify({'error': message}), 400
 def success(message):
     return jsonify({'success': message}), 200
+def round_decimals(coord, places):
+    return (round(coord[0], places),
+            round(coord[1], places),
+            round(coord[2], places),
+            round(coord[3], places),
+            coord[4])
 # Get context, bbox, page size
 def context_bbox_ps(file_bytes):
     with fitz.open(stream=file_bytes, filetype="pdf") as doc:
@@ -168,7 +179,7 @@ def context_bbox_ps(file_bytes):
             text += page.get_text()
             ps[0] = max(ps[0], page.mediabox.x1)
             ps[1] = max(ps[1], page.mediabox.y1)
-            word_info.extend([word[:5] for word in page.get_text("words")])
+            word_info.extend([round_decimals(word[:5], places=2) for word in page.get_text("words")])
 
     print(f'New annots added -- page_size: {repr(ps)}')
     return text, word_info, ps

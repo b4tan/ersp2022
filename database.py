@@ -1,11 +1,16 @@
 from sqlalchemy import create_engine, Column, String, Integer
 from sqlalchemy.orm import sessionmaker, declarative_base
 from sqlalchemy.dialects.mysql import LONGTEXT, TEXT, TINYTEXT, SMALLINT, INTEGER
+from flask_login import UserMixin
 from ast import literal_eval
 from datasets import Dataset
-import fitz
 
 Base = declarative_base()
+
+class Users(UserMixin, Base):
+    __tablename__ = 'login'
+    username = Column(String(128), primary_key=True, nullable=False)
+    password = Column(String(128), nullable=False)
 
 class Annotation(Base):
     __tablename__ = 'annotations'
@@ -16,7 +21,7 @@ class Annotation(Base):
     answer = Column(TEXT, nullable=False)
     bbox = Column(LONGTEXT, nullable=False)
     page_size = Column(TINYTEXT, nullable=False)
-    #pdf_hash = Column(String(64), nullable=False)
+    pdf_hash = Column(String(64), nullable=False)
 
 class numDocs(Base):
     __tablename__ = 'num_docs'
@@ -41,7 +46,11 @@ session = Session()
 # Creates tables if they don't exist
 Base.metadata.create_all(engine)
 
-def saveAnnotations(session_id, con, que, ans, bbx, ps):
+def findUser(user):
+    item = session.query(Users).filter_by(username=user).first()
+    return item
+
+def saveAnnotations(session_id, con, que, ans, bbx, ps, pdf_h):
     # While there may be multiple annotations to a
     # single PDF, this function can only be used for
     # one PDF at a time
@@ -61,7 +70,8 @@ def saveAnnotations(session_id, con, que, ans, bbx, ps):
         question = q,
         answer = repr(a),
         bbox = repr(bbx),
-        page_size = repr(ps)
+        page_size = repr(ps),
+        pdf_hash = pdf_h,
         ) for q, a in zip(que, ans)]
     
     try:
@@ -84,12 +94,12 @@ def downloadCSV(session_id):
     data = session.query(Annotation).filter_by(session_id=session_id).all()
     return [[item.context, item.question, item.answer, item.bbox, item.page_size] for item in data]
 
-# def findPdfHash(hash):
-#     annots = session.query(Annotation).filter_by(pdf_hash=hash).all()
-#     return {
-#         'question': [item.question for item in annots],
-#         'answer': [item.answer for item in annots]
-#     }
+def findPdfHash(hash):
+    annots = session.query(Annotation).filter_by(pdf_hash=hash).all()
+    return {
+        'question': [item.question for item in annots],
+        'answer': [item.answer for item in annots]
+    }
 
 def train(session_ids, architecture):
 

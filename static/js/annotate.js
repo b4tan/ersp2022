@@ -37,7 +37,19 @@ function getPDF(index) {
         return response.json();
       })
       .then(data => {
-        const pdfBytes = atob(data.success);
+        const pdfBytes = atob(data.pdf_bytes);
+
+        // You can use this to show PDF's filename!
+        const pdfName = data.filename;
+        // This is a list of the answers that already existed in db
+        const pdfAnswers = data.answer;
+        // This is a list of the questions that already existed in db
+        const pdfQuestions = data.question;
+
+        console.log(pdfName);
+        console.log(pdfAnswers);
+        console.log(pdfQuestions);
+
         pdfjsLib.getDocument({ data: pdfBytes }).promise.then(pdf => {
           currentDoc = pdf;
           numPages = pdf.numPages;

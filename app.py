@@ -1,4 +1,5 @@
-from flask import Flask, Response, request, render_template, send_file, make_response, jsonify, url_for
+from flask import Flask, request, render_template, send_file, jsonify
+from flask_login import LoginManager
 from io import BytesIO
 from base64 import b64encode
 from hashlib import sha256
@@ -13,25 +14,30 @@ import model
 
 app = Flask(__name__)
 app.logger.setLevel(logging.DEBUG)
+app.config['SECRET_KEY'] = os.urandom(12).hex()
+
+login_manager = LoginManager()
+login_manager.init_app(app)
+
+@login_manager.user_loader
+def load_user(user_id):
+    return database.findUser(user_id)
 
 # Models will be stored in instance foler
-# MODELS_DIR = os.path.join(app.instance_path, 'models')
-# if not os.path.exists(MODELS_DIR):
-#     raise Exception('Missing $APP_ROOT/instance/models ' +
-#     'directory, which should contain base models. You can ' +
-#     'find it at: github.com/dummylinklol')
-# BASE_ROBERTA = os.path.join(MODELS_DIR, 'base/roberta')
-# BASE_IMPIRA = os.path.join(MODELS_DIR, 'base/impira')
+MODELS_DIR = os.path.join(app.instance_path, 'models')
+if not os.path.exists(MODELS_DIR):
+    os.makedirs(MODELS_DIR)
+BASE_ROBERTA = 'deepset/roberta-base-squad2'
+BASE_IMPIRA = 'impira/layoutlm-document-qa'
 
 class PDF:
-    def __init__(self, byt, con, bbx, ps):
+    def __init__(self, fn, byt, con, bbx, ps):
+        self.filename = fn
         self.bytes = byt
         self.context = con
         self.bbox = bbx
         self.page_size = ps
 
-# When should this be created?
-# Possibly on login?
 class Session:
     def __init__(self, session_id):
         self.session_id = session_id
@@ -61,9 +67,15 @@ def disable_caching(response):
     response.headers['Expires'] = '0'
     return response
 
-@app.route('/login')
+@app.route('/login', methods=['GET', 'POST'])
 def login():
-    return render_template('login.html')
+    # Render Page
+    if request.method == 'GET':
+        return render_template('login.html')
+    
+    # Login User
+
+    # Create Account
 
 @app.route('/')
 def index():
@@ -77,7 +89,6 @@ def upload_page():
 def upload():
     if request.method == 'GET':
         return render_template('annotate/annotate_page.html')
-    
     
     # Dummy login
     # Session_id would be stored in flask session (cookies)
@@ -96,12 +107,7 @@ def upload():
         cont, bb, ps = context_bbox_ps(file_bytes)
         if len(cont) == 0:
             return error('Cannot read that PDF!')
-        
-        # Example of PDF hashing
-        print('HASHING: ' + sha256(file_bytes).hexdigest())
-
-        
-        session_dict[curr_session_id].add_pdf(PDF(file_bytes, cont, bb, ps))
+        session_dict[curr_session_id].add_pdf(PDF(filename, file_bytes, cont, bb, ps))
         return success(f'{bad_pdf_msg}')
 
     elif filename.endswith('.zip'):
@@ -114,7 +120,7 @@ def upload():
                         if len(cont) == 0:
                             bad_pdf_msg += f'{secure_filename(subfile)}'
                         else:
-                            session_dict[curr_session_id].add_pdf(PDF(file_bytes, cont, bb, ps))
+                            session_dict[curr_session_id].add_pdf(PDF(secure_filename(subfile), file_bytes, cont, bb, ps))
                 else:
                     bad_pdf_msg += f'{subfile}'
         # Whole ZIP broken
@@ -128,8 +134,12 @@ def upload():
 def annotate(index):
     if request.method == 'GET':
         if 0 <= index < session_dict['dummy_session'].len_pdfs():
-            pdf_bytes = session_dict['dummy_session'].pdfs[index].bytes
-            return success(b64encode(pdf_bytes).decode('utf-8'))
+            pdf = session_dict['dummy_session'].pdfs[index]
+            hash = sha256(pdf.bytes + pdf.filename.encode('utf-8')).hexdigest()
+            response = database.findPdfHash(hash)
+            response['filename'] = pdf.filename
+            response['pdf_bytes'] = b64encode(pdf.bytes).decode('utf-8')
+            return jsonify(response), 200
         return error("PDF doesn't exist!")
     
     # POST

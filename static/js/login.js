@@ -32,14 +32,30 @@ document.addEventListener("DOMContentLoaded", () => {
         createAccountForm.classList.add("form--hidden");
     });
 
+    // Login Request
     loginForm.addEventListener("submit", e => {
         e.preventDefault();
 
-        // Perform your AJAX/Fetch login
-        // MATE this is a place holder
+        console.log('Making login request');
+        
+        const formData = new FormData(loginForm);
+        formData.set('type', 'login')
+
+        console.log(formData);
+
+        /*
+        fetch('/annotate', {
+            method: 'POST',
+            body: formData
+        })
+            .then(response => response.json())
+        */
 
         setFormMessage(loginForm, "error", "Invalid username/password combination");
     });
+
+    // Create Account Request
+    //TODO
 
     document.querySelectorAll(".form__input").forEach(inputElement => {
         inputElement.addEventListener("blur", e => {
@@ -53,7 +69,3 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     });
 });
-
-/*
-functions to check username and password in database
- */

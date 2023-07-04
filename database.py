@@ -12,6 +12,9 @@ class Users(UserMixin, Base):
     username = Column(String(128), primary_key=True, nullable=False)
     password = Column(String(128), nullable=False)
 
+    def get_id(self):
+        return str(self.username)
+
 class Annotation(Base):
     __tablename__ = 'annotations'
     id = Column(INTEGER, primary_key=True, autoincrement=True, nullable=False)
@@ -49,6 +52,16 @@ Base.metadata.create_all(engine)
 def findUser(user):
     item = session.query(Users).filter_by(username=user).first()
     return item
+
+def createUser(username, password):
+    try:
+        user = Users(username=username, password=password)
+        session.add(user)
+        session.commit()
+        return True
+    except:
+        return False
+    
 
 def saveAnnotations(session_id, con, que, ans, bbx, ps, pdf_h):
     # While there may be multiple annotations to a

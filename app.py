@@ -1,5 +1,5 @@
 from flask import Flask, request, render_template, send_file, jsonify
-from flask_login import LoginManager
+from flask_login import LoginManager, login_user, login_required, current_user
 from io import BytesIO
 from base64 import b64encode
 from hashlib import sha256
@@ -74,11 +74,28 @@ def login():
         return render_template('login.html')
     
     # Login User
+    if request.form.get('type') == 'login':
+        user = database.findUser(request.form.get('username'))
+        print(f"USER {user}", flush=True)
+        if user is None:
+            return error('User could not be logged in!')
+        if user.password != request.form.get('password'):
+            return error('User could not be logged in!')
+        print(f"Logging in {user.username}", flush=True)
+        login_user(user)
+        return success('User logged in!')
 
     # Create Account
+    if request.form.get('type') == 'register':
+        created = database.createUser(request.form.get('username'), request.form.get('password'))
+        if success:
+            return success('User logged in!')
+        return error('User could not be logged in!')
 
 @app.route('/')
+@login_required
 def index():
+    print(f"User: {current_user.username}", flush=True)
     return render_template('home.html')
 
 @app.route('/upload_page')

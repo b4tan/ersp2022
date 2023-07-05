@@ -14,7 +14,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import fitz
 import numpy as np
 import torch
 from torch.utils.data import DataLoader
@@ -79,6 +78,8 @@ def train(architecture, model, tokenizer, dataset):
     context_column_name = "context" if "context" in column_names else column_names[1]
     answer_column_name = "answers" if "answers" in column_names else column_names[2]
     pad_on_right = tokenizer.padding_side == "right"
+
+    # Should return path of saved model
 
 def predict(architecture, model, tokenizer, dataset):
     accelerator = Accelerator()

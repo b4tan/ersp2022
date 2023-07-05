@@ -80,11 +80,12 @@ document.addEventListener("DOMContentLoaded", () => {
         .then(response => {
             if (response.ok) {
                 console.log("Login Sucess");
+                window.location.href = "/";
             }
             else {
                 console.log("Login failure");
+                setFormMessage(loginForm, "error", "Invalid username/password combination!");
             }
-            setFormMessage(loginForm, "error", "Invalid username/password combination!");
         });
         
     });
@@ -112,11 +113,12 @@ document.addEventListener("DOMContentLoaded", () => {
         .then(response => {
             if (response.ok) {
                 console.log("Account created, redirect to login");
-                setFormMessage(loginForm, "error", "Valid username/password combination!");
+                const linkLogin = document.querySelector("#linkLogin");
+                linkLogin.click();
             }
             else {
                 console.log("Account not created");
-                setFormMessage(loginForm, "error", "Invalid username/password combination!");
+                setFormMessage(loginForm, "error", "That account could not be created, try again!");
             }
         });
     });

@@ -1,4 +1,4 @@
-from flask import Flask, request, render_template, send_file, jsonify
+from flask import Flask, request, render_template, send_file, jsonify, redirect, url_for, session
 from flask_login import LoginManager, login_user, login_required, current_user
 from io import BytesIO
 from base64 import b64encode
@@ -10,6 +10,7 @@ import fitz
 import csv
 import os
 import database
+from time import time
 import model
 
 app = Flask(__name__)
@@ -22,6 +23,10 @@ login_manager.init_app(app)
 @login_manager.user_loader
 def load_user(user_id):
     return database.findUser(user_id)
+
+@login_manager.unauthorized_handler
+def unauthorized():
+    return redirect(url_for('login'))
 
 # Models will be stored in instance foler
 MODELS_DIR = os.path.join(app.instance_path, 'models')
@@ -50,11 +55,9 @@ class Session:
         return len(self.pdfs)
     def add_model(self, architecture):
         if architecture == 'roberta':
-            # self.model, self.tokenizer = model.load_model('roberta', BASE_ROBERTA)
-            pass
+            self.model, self.tokenizer = model.load_model('roberta', BASE_ROBERTA)
         elif architecture == 'impira':
-            # self.model, self.tokenizer = model.load_model('impira', BASE_IMPIRA)
-            pass
+            self.model, self.tokenizer = model.load_model('impira', BASE_IMPIRA)
         raise Exception('Invalid architecture!')
 
 # Global dict
@@ -81,8 +84,11 @@ def login():
             return error('User could not be logged in!')
         if user.password != request.form.get('password'):
             return error('User could not be logged in!')
-        print(f"Logging in {user.username}", flush=True)
         login_user(user)
+        new_session_id = sha256((user.username + str(time())).encode('utf-8')).hexdigest()
+        app.logger.info(f"Logging in {user.username} into session: {new_session_id}")
+        # Save session_id to cookies
+        session["session_id"] = new_session_id
         return success('User logged in!')
 
     # Create Account
@@ -95,22 +101,24 @@ def login():
 @app.route('/')
 @login_required
 def index():
-    print(f"User: {current_user.username}", flush=True)
+    app.logger.info(f"User {current_user.username} at homepage")
     return render_template('home.html')
 
 @app.route('/upload_page')
+@login_required
 def upload_page():
     return render_template('annotate/upload_page.html')
 
 @app.route('/annotate', methods=['GET','POST'])
+@login_required
 def upload():
     if request.method == 'GET':
         return render_template('annotate/annotate_page.html')
     
-    # Dummy login
-    # Session_id would be stored in flask session (cookies)
-    curr_session_id = 'dummy_session'
+    # Session_id stored in cookies
+    curr_session_id = session["session_id"]
     session_dict[curr_session_id] = Session(curr_session_id)
+    app.logger.info(f"User {current_user.username} starting annotation with session: {curr_session_id}")
 
     # PDFs needed to get bbox
     file = request.files['pdfs']
@@ -148,10 +156,11 @@ def upload():
     return error('Incorrect file type!')
 
 @app.route('/annotate/<int:index>', methods=['GET', 'POST'])
+@login_required
 def annotate(index):
     if request.method == 'GET':
-        if 0 <= index < session_dict['dummy_session'].len_pdfs():
-            pdf = session_dict['dummy_session'].pdfs[index]
+        if 0 <= index < session_dict[session["session_id"]].len_pdfs():
+            pdf = session_dict[session["session_id"]].pdfs[index]
             hash = sha256(pdf.bytes + pdf.filename.encode('utf-8')).hexdigest()
             response = database.findPdfHash(hash)
             response['filename'] = pdf.filename
@@ -160,7 +169,7 @@ def annotate(index):
         return error("PDF doesn't exist!")
     
     # POST
-    curr_session_id = 'dummy_session'
+    curr_session_id = session["session_id"]
 
     # Nones are temporary
     saved = database.saveAnnotations(
@@ -177,8 +186,9 @@ def annotate(index):
     return error('Annotation saving failed!')
 
 @app.route('/annotate/get_all')
+@login_required
 def get_CSV():
-    csv_data = database.downloadCSV('dummy_session')
+    csv_data = database.downloadCSV(session["session_id"])
     with BytesIO() as outf:
         w = csv.writer(outf)
         w.writerows(csv_data)
@@ -187,13 +197,59 @@ def get_CSV():
                             mimetype='text/csv',
                             download_name='annotations.csv')
 
-# testing purposes - bryant
-@app.route('/highlight')
-def highlight():
-    return render_template('highlightpdf.html')
+# # testing purposes - bryant
+# @app.route('/highlight')
+# def highlight():
+#     return render_template('highlightpdf.html')
+
+@app.route('/train', methods=['GET', 'POST'])
+@login_required
+def train():
+    if request.method == 'GET':
+        # Need to show a table with sessions (hidden), usernames, num_docs annotated, and timestamp
+        return render_template('train.html')
+    
+    # Input: List of session_ids and architecture to do training
+    session_ids = request.form.get('session_ids') # This may or may not be wrong according to frontend implementation
+    model_id = request.form.get('model_id')
+    architecture = request.form.get('architecture')
+
+    curr_session_id = session["session_id"]
+
+    try:
+        session_dict[curr_session_id].add_model(architecture)
+        dataset = database.train_dataset(session_ids, architecture)
+        path_saved = model.train(architecture,
+                                session_dict[curr_session_id].model,
+                                session_dict[curr_session_id].tokenizer,
+                                dataset)
+        database.save_model(curr_session_id, model_id, architecture, path_saved)
+        return success('Model training success!')
+    except:
+        return error('Model training error!')
+    
+# This route is just to check if the user's
+# model_id is already being used
+@app.route('/train/model_id/<string:id>')
+@login_required
+def validate_model_id(id):
+    if database.model_id_exists(id):
+        return jsonify({'model_exists': True}), 200
+    return jsonify({'model_exists': False}), 200
+
+@app.route('/predict', methods=['GET', 'POST'])
+@login_required
+def predict():
+    if request.method == 'GET':
+        # Need to show a table with model_ids, architecture, username that trained according to session_id
+        return render_template('predict.html')
+    
+    model_id = request.form.get('model_id')
+    model_info = database.get_existing_model(model_id)
+    curr_model, curr_tokenzier = model.load(model_info.architecture, model_info.save_path)
+    # TODO - Need to get predict dataset, which will come from new PDF uploads
 
 # Helper functions
-
 def error(message):
     return jsonify({'error': message}), 400
 def success(message):

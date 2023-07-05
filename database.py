@@ -15,6 +15,13 @@ class Users(UserMixin, Base):
     def get_id(self):
         return str(self.username)
 
+class Session(Base):
+    __tablename__ = 'sessions'
+    session_id = Column(String(64), primary_key=True, nullable=False)
+    username = Column(String(128), nullable=False)
+    timestamp = Column()
+
+
 class Annotation(Base):
     __tablename__ = 'annotations'
     id = Column(INTEGER, primary_key=True, autoincrement=True, nullable=False)
@@ -26,7 +33,7 @@ class Annotation(Base):
     page_size = Column(TINYTEXT, nullable=False)
     pdf_hash = Column(String(64), nullable=False)
 
-class numDocs(Base):
+class NumDocs(Base):
     __tablename__ = 'num_docs'
     session_id = Column(String(64), primary_key=True, nullable=False)
     docs = Column(SMALLINT, nullable=False)
@@ -34,7 +41,7 @@ class numDocs(Base):
 class Model(Base):
     __tablename__ = 'models'
     session_id = Column(String(64), nullable=False)
-    model_id = Column(String(64), primary_key=True, nullable=False)
+    model_id = Column(TINYTEXT, primary_key=True, nullable=False)
     architecture = Column(TINYTEXT, nullable=False)
     save_path = Column(TEXT, nullable=False)
 
@@ -114,7 +121,7 @@ def findPdfHash(hash):
         'answer': [item.answer for item in annots]
     }
 
-def train(session_ids, architecture):
+def train_dataset(session_ids, architecture):
 
     data = session.query(Annotation).filter(Annotation.session_id.in_(session_ids)).all()
 
@@ -133,11 +140,32 @@ def train(session_ids, architecture):
             'question': item.question,
             'context': item.context,
             'answers': literal_eval(item.answer),
-            'bbox': item.bbox,
-            'page_size': item.page_size
+            'bbox': literal_eval(item.bbox),
+            'page_size': literal_eval(item.page_size),
             } for i, item in enumerate(data)]
     
     dataset = Dataset.from_list(dataset)
+    return dataset
 
-    # Train model TODO
-        
+def save_model(session_id, model_id, architecture, save_path):
+    try:
+        model = Model(session_id=session_id,
+                      model_id=model_id,
+                      architecture=architecture,
+                      save_path=save_path)
+        session.add(model)
+        session.commit()
+        return True
+    except:
+        return False
+    
+def model_id_exists(model_id):
+    model = session.query(Model).filter_by(model_id=model_id).first()
+    if model is None:
+        return False
+    return True
+
+def get_existing_model(model_id):
+    existing_model = session.query(Model).filter_by(model_id=model_id).first()
+    return existing_model
+

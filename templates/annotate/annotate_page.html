@@ -5,11 +5,21 @@
 {% endblock %}
 
 {% block body %}
-<div class="panels flex">
+<div class="panels flex px-4">
     <div class="panel w-1/2 bg-gray-200 rounded-r">
     </div>
-    <div class="panel w-1/2 flex justify-center items-center">
+    <div class="panel w-1/2 flex justify-center items-center relative">
         <div id="pdfContainer"></div>
+        <div class="absolute top-0 right-0 mt-4 mr-4">
+            <button id="prevButton" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-l">
+                Previous
+            </button>
+            <button id="nextButton" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-r">
+                Next
+            </button>
+        </div>
     </div>
 </div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.7.107/pdf.min.js"></script>
+<script src="{{ url_for('static', filename='js/annotate.js') }}"></script>
 {% endblock %}

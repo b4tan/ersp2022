@@ -106,20 +106,21 @@ def index():
 
 @app.route('/upload_page')
 @login_required
-def upload_page():
+def load_upload_page():
     return render_template('annotate/upload_page.html')
 
-@app.route('/annotate', methods=['GET','POST'])
+@app.route('/annotate_page')
+@login_required
+def load_annotate_page():
+    return render_template('annotate/annotate_page.html')
+
+@app.route('/upload', methods=['POST'])
 @login_required
 def upload():
-    if request.method == 'GET':
-        return render_template('annotate/annotate_page.html')
-    
-    # Session_id stored in cookies
     curr_session_id = session["session_id"]
     session_dict[curr_session_id] = Session(curr_session_id)
     app.logger.info(f"User {current_user.username} starting annotation with session: {curr_session_id}")
-
+    
     # PDFs needed to get bbox
     file = request.files['pdfs']
     filename = secure_filename(file.filename)
@@ -130,11 +131,16 @@ def upload():
         file_bytes = file.read()
         file.close()
         cont, bb, ps = context_bbox_ps(file_bytes)
+        
         if len(cont) == 0:
             return error('Cannot read that PDF!')
+        
+        # Example of PDF hashing
+        # print('HASHING: ' + sha256(file_bytes).hexdigest())
+ 
         session_dict[curr_session_id].add_pdf(PDF(filename, file_bytes, cont, bb, ps))
         return success(f'{bad_pdf_msg}')
-
+    
     elif filename.endswith('.zip'):
         with ZipFile(file, 'r') as input_zip:
             for subfile in [x for x in input_zip.namelist() if '__MACOSX/' not in x]:
@@ -145,7 +151,7 @@ def upload():
                         if len(cont) == 0:
                             bad_pdf_msg += f'{secure_filename(subfile)}'
                         else:
-                            session_dict[curr_session_id].add_pdf(PDF(secure_filename(subfile), file_bytes, cont, bb, ps))
+                            session_dict[curr_session_id].add_pdf(PDF(filename, file_bytes, cont, bb, ps))
                 else:
                     bad_pdf_msg += f'{subfile}'
         # Whole ZIP broken
@@ -178,7 +184,8 @@ def annotate(index):
         que=None,
         ans=None,
         bbx=session_dict[curr_session_id].pdfs[index].bbox,
-        ps=session_dict[curr_session_id].pdfs[index].page_size
+        ps=session_dict[curr_session_id].pdfs[index].page_size,
+        pdf_h=sha256(session_dict[curr_session_id].pdfs[index].bytes + session_dict[curr_session_id].pdfs[index].filename.encode('utf-8')).hexdigest()
     )
     if saved:
         database.incrementNumDocs(curr_session_id)

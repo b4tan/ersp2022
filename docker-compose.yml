@@ -5,12 +5,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    command: python -m debugpy --wait-for-client --listen 0.0.0.0:5678 --run app.py
-    environment:
-      - PYTHONPATH=/app
+    command: python app.py
     ports:
       - "8102:8102"
-      - "5678:5678"
     volumes:
       - .:/app
     networks:

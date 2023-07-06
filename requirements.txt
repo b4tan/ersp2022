@@ -10,4 +10,3 @@ transformers>=4.26.0.dev0
 Werkzeug==2.2.3
 mysql-connector-python>=8.0.28
 Flask-Login>=0.6.0
-debugpy==1.6.7

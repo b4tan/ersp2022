@@ -36,7 +36,7 @@ async function renderAnnotatePage() {
 
 function getPDF(index) {
   return new Promise((resolve) => {
-    fetch("/annotate/" + index)
+    fetch(`/annotate/${index}`)
       .then((response) => {
         if (!response.ok) {
           throw new Error(response.json.error);
@@ -126,21 +126,25 @@ function debounce(func, wait) {
 }
 
 function push_annotations(index) {
-  fetch("/annotate/" + index, {
+  return fetch(`/annotate/${index}`, {
     method: "POST",
-  }).then((response) => {
-    if (!response.ok) {
-      Swal.fire({ icon: "error", text: response.json.error });
-      return;
-    }
-    return response.json();
-  });
+  })
+    .then((response) => {
+      if (!response.ok) {
+        return response.json().then((data) => {
+          throw new Error(data.error);
+        });
+      }
+      return response.json();
+    })
+    .catch((error) => {
+      Swal.fire({ icon: "error", text: error.message });
+    });
 }
-
 
 async function prevPDF() {
   if (currentIndex > 0) {
-    push_annotations(currentIndex);
+    await push_annotations(currentIndex);
     currentIndex--;
     await renderAnnotatePage();
   }
@@ -148,7 +152,7 @@ async function prevPDF() {
 
 async function nextPDF() {
   try {
-    push_annotations(currentIndex);
+    await push_annotations(currentIndex);
     currentIndex++;
     await renderAnnotatePage();
   } catch (error) {
@@ -156,8 +160,8 @@ async function nextPDF() {
     Swal.fire({
       title: "There are no more PDFs to annotate.",
       showDenyButton: true,
-      confirmButtonText: `Continue`,
-      denyButtonText: `Home`,
+      confirmButtonText: "Continue",
+      denyButtonText: "Home",
     }).then((result) => {
       if (result.isConfirmed) {
         console.log(error);

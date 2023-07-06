@@ -283,4 +283,4 @@ def context_bbox_ps(file_bytes):
     return text, word_info, ps
 
 if __name__ == "__main__":
-    app.run(host='0.0.0.0', port=8102) 
+    app.run(host='0.0.0.0', port=8102, debug=True) 

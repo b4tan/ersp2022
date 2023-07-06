@@ -1,6 +1,6 @@
 from sqlalchemy import create_engine, Column, String, Integer
 from sqlalchemy.orm import sessionmaker, declarative_base
-from sqlalchemy.dialects.mysql import LONGTEXT, TEXT, TINYTEXT, SMALLINT, INTEGER
+from sqlalchemy.dialects.mysql import LONGTEXT, TEXT, TINYTEXT, SMALLINT, INTEGER, DATETIME
 from flask_login import UserMixin
 from ast import literal_eval
 from datasets import Dataset
@@ -19,7 +19,7 @@ class Session(Base):
     __tablename__ = 'sessions'
     session_id = Column(String(64), primary_key=True, nullable=False)
     username = Column(String(128), nullable=False)
-    timestamp = Column()
+    timestamp = Column(DATETIME, nullable=False)
 
 
 class Annotation(Base):
@@ -41,7 +41,7 @@ class NumDocs(Base):
 class Model(Base):
     __tablename__ = 'models'
     session_id = Column(String(64), nullable=False)
-    model_id = Column(TINYTEXT, primary_key=True, nullable=False)
+    model_id = Column(String(128), primary_key=True, nullable=False)
     architecture = Column(TINYTEXT, nullable=False)
     save_path = Column(TEXT, nullable=False)
 
@@ -102,12 +102,12 @@ def saveAnnotations(session_id, con, que, ans, bbx, ps, pdf_h):
         return False
 
 def incrementNumDocs(session_id):
-    item = session.query(numDocs).filter_by(session_id=session_id).first()
+    item = session.query(NumDocs).filter_by(session_id=session_id).first()
     if item:
         item.docs += 1
         session.merge(item)
     else:
-        session.add(numDocs(session_id=session_id, docs=1))
+        session.add(NumDocs(session_id=session_id, docs=1))
     session.commit()
 
 def downloadCSV(session_id):
@@ -158,14 +158,11 @@ def save_model(session_id, model_id, architecture, save_path):
         return True
     except:
         return False
-    
-def model_id_exists(model_id):
-    model = session.query(Model).filter_by(model_id=model_id).first()
-    if model is None:
-        return False
-    return True
 
 def get_existing_model(model_id):
     existing_model = session.query(Model).filter_by(model_id=model_id).first()
     return existing_model
+
+def save_datetime(datetime):
+    pass
 

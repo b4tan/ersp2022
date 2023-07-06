@@ -4,13 +4,13 @@ from io import BytesIO
 from base64 import b64encode
 from hashlib import sha256
 from werkzeug.utils import secure_filename
+from datetime import datetime
 import logging
 from zipfile import ZipFile
 import fitz
 import csv
 import os
 import database
-from time import time
 import model
 
 app = Flask(__name__)
@@ -85,7 +85,7 @@ def login():
         if user.password != request.form.get('password'):
             return error('User could not be logged in!')
         login_user(user)
-        new_session_id = sha256((user.username + str(time())).encode('utf-8')).hexdigest()
+        new_session_id = sha256((user.username + str(datetime.today())).encode('utf-8')).hexdigest()
         app.logger.info(f"Logging in {user.username} into session: {new_session_id}")
         # Save session_id to cookies
         session["session_id"] = new_session_id
@@ -233,9 +233,9 @@ def train():
 @app.route('/train/model_id/<string:id>')
 @login_required
 def validate_model_id(id):
-    if database.model_id_exists(id):
-        return jsonify({'model_exists': True}), 200
-    return jsonify({'model_exists': False}), 200
+    if database.get_existing_model(id) is None:
+        return jsonify({'model_exists': False}), 200
+    return jsonify({'model_exists': True}), 200
 
 @app.route('/predict', methods=['GET', 'POST'])
 @login_required

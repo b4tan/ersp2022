@@ -151,7 +151,7 @@ def upload():
                         if len(cont) == 0:
                             bad_pdf_msg += f'{secure_filename(subfile)}'
                         else:
-                            session_dict[curr_session_id].add_pdf(PDF(filename, file_bytes, cont, bb, ps))
+                            session_dict[curr_session_id].add_pdf(PDF(secure_filename(subfile), file_bytes, cont, bb, ps))
                 else:
                     bad_pdf_msg += f'{subfile}'
         # Whole ZIP broken

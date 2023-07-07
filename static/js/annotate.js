@@ -234,11 +234,17 @@ function addEntry() {
   entryDiv.appendChild(redoHighlightButton);
   entryDiv.appendChild(deleteEntryButton);
 
+  if (currEntryElement) {
+    unhighlightEntry(currEntryElement);
+  }
+
+  currEntryElement = entryDiv;
+
+  highlightEntry(currEntryElement);
+
   // Get the entry container div and append the new entry div
   const entryContainer = document.getElementById("entryContainer");
   entryContainer.insertBefore(entryDiv, entryContainer.lastElementChild);
-
-  currEntryElement = entryDiv;
 }
 
 // Function to handle the deletion of an entry
@@ -266,4 +272,14 @@ function checkCurrEntryFilled(entryDiv){
   } else {
     return true;
   }
+}
+
+// Highlighting of selected entryElement
+function highlightEntry(entryElement) {
+  entryElement.classList.add("ring-4", "ring-blue-500", "animate-ring", "rounded-lg");
+}
+
+// Unhighlighting of selected entryElement
+function unhighlightEntry(entryElement) {
+  entryElement.classList.remove("ring-4", "ring-blue-500", "animate-ring", "rounded-lg");
 }

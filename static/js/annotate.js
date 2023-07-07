@@ -7,6 +7,7 @@ let numPages = 0;
 let currentIndex = 0;
 let pdfName = null;
 let numEntry = 0;
+let currEntryElement = null;
 
 let pdfContainer = document.getElementById("pdfContainer");
 let prevButton = document.getElementById("prevButton");
@@ -22,13 +23,6 @@ window.onload = async function () {
 
   // Add event listeners to the buttons
   addEntryButton.addEventListener("click", addEntry);
-
-  // Use event delegation to handle the delete button clicks
-  document.addEventListener("click", function (event) {
-    if (event.target.id.includes("deleteEntryButton")) {
-      deleteEntry(event);
-    }
-  });
 };
 
 async function renderAnnotatePage() {
@@ -186,6 +180,10 @@ async function nextPDF() {
 
 // Function to handle the addition of a new entry
 function addEntry() {
+  if (!checkCurrEntryFilled(currEntryElement)) { 
+    return;
+  }
+
   numEntry++; // Increment numEntry counter
 
   // Create a new entry div
@@ -239,10 +237,33 @@ function addEntry() {
   // Get the entry container div and append the new entry div
   const entryContainer = document.getElementById("entryContainer");
   entryContainer.insertBefore(entryDiv, entryContainer.lastElementChild);
+
+  currEntryElement = entryDiv;
 }
 
 // Function to handle the deletion of an entry
 function deleteEntry(entryDiv) {
   entryDiv.remove(); // Remove the entry div
   numEntry--; // Decrement numEntry counter
+}
+
+// Function to check if the last entry question and answer field is filled
+function checkCurrEntryFilled(entryDiv){
+  if (entryDiv == null) {
+    return true;
+  }
+
+  const questionInput = entryDiv.querySelector("input");
+  const answerBox = entryDiv.querySelector("div");
+
+  if (questionInput.value == "" || answerBox.textContent == "Highlight the answer") {
+    Swal.fire({
+      icon: "error",
+      title: "Oops...",
+      text: "Please fill up the current entry before adding a new one!",
+    });
+    return false;
+  } else {
+    return true;
+  }
 }

@@ -1,21 +1,34 @@
 var pdfjsLib = window["pdfjs-dist/build/pdf"];
-pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.7.107/pdf.worker.min.js";
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.7.107/pdf.worker.min.js";
 
 let currentDoc = null;
 let numPages = 0;
 let currentIndex = 0;
 let pdfName = null;
+let numEntry = 0;
 
 let pdfContainer = document.getElementById("pdfContainer");
 let prevButton = document.getElementById("prevButton");
 let nextButton = document.getElementById("nextButton");
 let fileName = document.getElementById("fileName");
+let addEntryButton = document.getElementById("addEntryButton");
 
 window.onload = async function () {
   await renderAnnotatePage();
-  window.addEventListener('resize', debounce(renderAllPages, 100));
+  window.addEventListener("resize", debounce(renderAllPages, 100));
   prevButton.addEventListener("click", prevPDF);
   nextButton.addEventListener("click", nextPDF);
+
+  // Add event listeners to the buttons
+  addEntryButton.addEventListener("click", addEntry);
+
+  // Use event delegation to handle the delete button clicks
+  document.addEventListener("click", function (event) {
+    if (event.target.id.includes("deleteEntryButton")) {
+      deleteEntry(event);
+    }
+  });
 };
 
 async function renderAnnotatePage() {
@@ -45,7 +58,7 @@ function getPDF(index) {
         }
         return response.json();
       })
-      .then((data) => {   
+      .then((data) => {
         const pdfBytes = atob(data.pdf_bytes);
         // You can use this to show PDF's filename!
         pdfName = data.filename;
@@ -169,4 +182,67 @@ async function nextPDF() {
       }
     });
   }
+}
+
+// Function to handle the addition of a new entry
+function addEntry() {
+  numEntry++; // Increment numEntry counter
+
+  // Create a new entry div
+  const entryDiv = document.createElement("div");
+  entryDiv.id = "entry-" + numEntry;
+  entryDiv.className = "entry flex flex-row mb-4 gap-1 w-full";
+
+  // Create the input field for the question
+  const questionInput = document.createElement("input");
+  questionInput.type = "text";
+  questionInput.id = "questionBox-" + numEntry;
+  questionInput.className =
+    "border border-gray-300 p-2 bg-white placeholder-gray-500 flex-grow";
+  questionInput.placeholder = "Input your question";
+
+  // Create the answer box
+  const answerBox = document.createElement("div");
+  answerBox.id = "answerBox-" + numEntry;
+  answerBox.className =
+    "border border-gray-300 p-2 bg-white text-gray-500 flex-grow";
+  answerBox.textContent = "Highlight the answer";
+
+  // Create the redo highlight button
+  const redoHighlightButton = document.createElement("button");
+  redoHighlightButton.id = "redoHighlightButton-" + numEntry;
+  redoHighlightButton.className =
+    "redoHighlightButton bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-2 rounded";
+  const redoHighlightIcon = document.createElement("i");
+  redoHighlightIcon.className = "fas fa-sync";
+  redoHighlightButton.appendChild(redoHighlightIcon);
+
+  // Create the delete entry button
+  const deleteEntryButton = document.createElement("button");
+  deleteEntryButton.id = "deleteEntryButton-" + numEntry;
+  deleteEntryButton.className =
+    "deleteEntryButton bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-2 rounded";
+  const deleteEntryIcon = document.createElement("i");
+  deleteEntryIcon.className = "fas fa-trash";
+  deleteEntryButton.appendChild(deleteEntryIcon);
+
+  deleteEntryButton.onclick = function () {
+    deleteEntry(entryDiv);
+  };
+
+  // Append the elements to the entry div
+  entryDiv.appendChild(questionInput);
+  entryDiv.appendChild(answerBox);
+  entryDiv.appendChild(redoHighlightButton);
+  entryDiv.appendChild(deleteEntryButton);
+
+  // Get the entry container div and append the new entry div
+  const entryContainer = document.getElementById("entryContainer");
+  entryContainer.insertBefore(entryDiv, entryContainer.lastElementChild);
+}
+
+// Function to handle the deletion of an entry
+function deleteEntry(entryDiv) {
+  entryDiv.remove(); // Remove the entry div
+  numEntry--; // Decrement numEntry counter
 }

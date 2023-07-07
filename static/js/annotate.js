@@ -4,10 +4,12 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs
 let currentDoc = null;
 let numPages = 0;
 let currentIndex = 0;
+let pdfName = null;
 
 let pdfContainer = document.getElementById("pdfContainer");
 let prevButton = document.getElementById("prevButton");
 let nextButton = document.getElementById("nextButton");
+let fileName = document.getElementById("fileName");
 
 window.onload = async function () {
   await renderAnnotatePage();
@@ -46,15 +48,11 @@ function getPDF(index) {
       .then((data) => {   
         const pdfBytes = atob(data.pdf_bytes);
         // You can use this to show PDF's filename!
-        const pdfName = data.filename;
+        pdfName = data.filename;
         // This is a list of the answers that already existed in db
         const pdfAnswers = data.answer;
         // This is a list of the questions that already existed in db
         const pdfQuestions = data.question;
-
-        console.log(pdfName);
-        console.log(pdfAnswers);
-        console.log(pdfQuestions);
 
         pdfjsLib.getDocument({ data: pdfBytes }).promise.then((pdf) => {
           currentDoc = pdf;
@@ -71,6 +69,7 @@ function getPDF(index) {
 
 function renderAllPages() {
   pdfContainer.innerHTML = "";
+  fileName.innerHTML = pdfName;
   for (let pageNum = 1; pageNum <= numPages; pageNum++) {
     renderPage(pageNum);
   }

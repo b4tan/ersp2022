@@ -1,159 +1,285 @@
-var pdfjsLib = window['pdfjs-dist/build/pdf'];
-pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.7.107/pdf.worker.min.js';
+var pdfjsLib = window["pdfjs-dist/build/pdf"];
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.7.107/pdf.worker.min.js";
 
-const form = document.getElementById('uploadForm');
-const file = document.getElementById('uploadFile');
-
-let pdfContainer = null;
 let currentDoc = null;
-let currentIndex = 0;
 let numPages = 0;
+let currentIndex = 0;
+let pdfName = null;
+let numEntry = 0;
+let currEntryElement = null;
 
-// helper functions
+let pdfContainer = document.getElementById("pdfContainer");
+let prevButton = document.getElementById("prevButton");
+let nextButton = document.getElementById("nextButton");
+let fileName = document.getElementById("fileName");
+let addEntryButton = document.getElementById("addEntryButton");
 
-function checkNoFile() {
-  if (file.value === '') {
-      Swal.fire({ icon: 'error', text: 'No file!' });
-      return error('No file!');
+window.onload = async function () {
+  await renderAnnotatePage();
+  window.addEventListener("resize", debounce(renderAllPages, 100));
+  prevButton.addEventListener("click", prevPDF);
+  nextButton.addEventListener("click", nextPDF);
+
+  // Add event listeners to the buttons
+  addEntryButton.addEventListener("click", addEntry);
+};
+
+async function renderAnnotatePage() {
+  if (currentIndex === 0) {
+    prevButton.style.display = "none";
+  } else {
+    prevButton.style.display = "inline-block";
   }
-}
-
-async function checkResponse(response){
-  if (!(response.status === 200)) {
-      const errorResponse = await response.json();
-      const errorMessage = errorResponse.error;
-      Swal.fire({ icon: 'error', text: errorMessage});
-      return error(errorMessage);
+  const pdfLoaded = await getPDF(currentIndex);
+  if (pdfLoaded) {
+    renderAllPages();
+  } else {
+    Swal.fire({
+      icon: "error",
+      text: "PDF " + currentIndex + " couldn't be found.",
+    });
+    throw new Error("PDF " + currentIndex + " couldn't be found.");
   }
 }
 
 function getPDF(index) {
-  return new Promise((resolve, reject) => {
-    fetch('/annotate/' + index)
-      .then(response => {
+  return new Promise((resolve) => {
+    fetch(`/annotate/${index}`)
+      .then((response) => {
         if (!response.ok) {
-          throw new Error("Couldn't find PDF");
+          throw new Error(response.json.error);
         }
         return response.json();
       })
-      .then(data => {
+      .then((data) => {
         const pdfBytes = atob(data.pdf_bytes);
-
         // You can use this to show PDF's filename!
-        const pdfName = data.filename;
+        pdfName = data.filename;
         // This is a list of the answers that already existed in db
         const pdfAnswers = data.answer;
         // This is a list of the questions that already existed in db
         const pdfQuestions = data.question;
 
-        console.log(pdfName);
-        console.log(pdfAnswers);
-        console.log(pdfQuestions);
-
-        pdfjsLib.getDocument({ data: pdfBytes }).promise.then(pdf => {
+        pdfjsLib.getDocument({ data: pdfBytes }).promise.then((pdf) => {
           currentDoc = pdf;
           numPages = pdf.numPages;
           resolve(true);
         });
       })
-      .catch(error => {
+      .catch((error) => {
         console.log(error);
         resolve(false);
       });
   });
 }
 
-async function renderAnnotatePage(){
-  const html = await fetch('/annotate').then(response => response.text());
-  document.documentElement.innerHTML = html;
-
-  pdfContainer = document.getElementById('pdfContainer');
-
-  const pdfLoaded = await getPDF(currentIndex);
-
-  if (pdfLoaded) {
-    renderAllPages();
-  }else{
-    Swal.fire({icon: 'error', text: 'PDF ' + currentIndex + " couldn't be found."});
-  }
-}
-
 function renderAllPages() {
-  pdfContainer.innerHTML = '';
+  pdfContainer.innerHTML = "";
+  fileName.innerHTML = pdfName;
   for (let pageNum = 1; pageNum <= numPages; pageNum++) {
     renderPage(pageNum);
   }
 }
 
-
 function renderPage(pageNumber) {
-  if (!pdfContainer.querySelector(`.page-container[data-page-number="${pageNumber}"]`)) {
-      const pageContainer = document.createElement("div");
-      pageContainer.classList.add("page-container");
-      pageContainer.dataset.pageNumber = pageNumber;
-      pdfContainer.appendChild(pageContainer);
+  if (
+    !pdfContainer.querySelector(
+      `.page-container[data-page-number="${pageNumber}"]`
+    )
+  ) {
+    const pageContainer = document.createElement("div");
+    pageContainer.classList.add("page-container");
+    pageContainer.dataset.pageNumber = pageNumber;
+    pdfContainer.appendChild(pageContainer);
 
-      currentDoc.getPage(pageNumber).then(function (page) {
-          // Viewport just gets dimensions of source PDF
-          const viewport = page.getViewport({ scale: 1 });
+    currentDoc.getPage(pageNumber).then(function (page) {
+      // Viewport just gets dimensions of source PDF
+      const viewport = page.getViewport({ scale: 1 });
 
-          // Calculate the scale based on the panel width and the page width
-          const panelWidth = pdfContainer.offsetWidth;
-          const scale = panelWidth / viewport.width;
+      // Calculate the scale based on the panel width and the page width
+      const panelWidth = pdfContainer.offsetWidth;
+      const scale = panelWidth / viewport.width;
 
-          const scaledViewport = page.getViewport({ scale });
+      const scaledViewport = page.getViewport({ scale });
 
-          const canvas = document.createElement("canvas");
-          canvas.style.display = "block";
-          canvas.height = scaledViewport.height;
-          canvas.width = scaledViewport.width;
-          canvas.style.paddingBottom = '10px';
-          pageContainer.appendChild(canvas);
+      const canvas = document.createElement("canvas");
+      canvas.style.display = "block";
+      canvas.height = scaledViewport.height;
+      canvas.width = scaledViewport.width;
+      canvas.style.paddingBottom = "10px";
+      pageContainer.appendChild(canvas);
 
-          const renderContext = {
-              canvasContext: canvas.getContext("2d"),
-              viewport: scaledViewport,
-          };
-          page.render(renderContext).promise;
-      });
-  }
-  else {
-      pdfContainer.querySelector(`.page-container[data-page-number="${pageNumber}"]`).scrollIntoView();
+      const renderContext = {
+        canvasContext: canvas.getContext("2d"),
+        viewport: scaledViewport,
+      };
+      page.render(renderContext).promise;
+    });
+  } else {
+    pdfContainer
+      .querySelector(`.page-container[data-page-number="${pageNumber}"]`)
+      .scrollIntoView();
   }
 }
 
 function debounce(func, wait) {
   let timeout;
-  return function(...args) {
-      clearTimeout(timeout);
-      timeout = setTimeout(() => func.apply(this, args), wait);
+  return function (...args) {
+    clearTimeout(timeout);
+    timeout = setTimeout(() => func.apply(this, args), wait);
   };
 }
 
-// event handlers
-
-async function onSubmit(event) {
-  event.preventDefault();
-
-  try {
-    checkNoFile();
-
-    const formData = new FormData(form);
-
-    const response = await fetch('/annotate', {
-        method: 'POST',
-        body: formData
+function push_annotations(index) {
+  return fetch(`/annotate/${index}`, {
+    method: "POST",
+  })
+    .then((response) => {
+      if (!response.ok) {
+        return response.json().then((data) => {
+          throw new Error(data.error);
+        });
+      }
+      return response.json();
+    })
+    .catch((error) => {
+      Swal.fire({ icon: "error", text: error.message });
     });
+}
 
-    await checkResponse(response);
-    
+async function prevPDF() {
+  if (currentIndex > 0) {
+    await push_annotations(currentIndex);
+    currentIndex--;
     await renderAnnotatePage();
-
-    window.addEventListener('resize', debounce(renderAllPages, 100)); // resize the pdf render to look nicely in the panel
-    
-  } catch (error) {
-    console.log(error);
   }
 }
 
-form.addEventListener('submit', onSubmit);
+async function nextPDF() {
+  try {
+    await push_annotations(currentIndex);
+    currentIndex++;
+    await renderAnnotatePage();
+  } catch (error) {
+    currentIndex--;
+    Swal.fire({
+      title: "There are no more PDFs to annotate.",
+      showDenyButton: true,
+      confirmButtonText: "Continue",
+      denyButtonText: "Home",
+    }).then((result) => {
+      if (result.isConfirmed) {
+        console.log(error);
+      } else if (result.isDenied) {
+        window.location.href = "/";
+      }
+    });
+  }
+}
+
+// Function to handle the addition of a new entry
+function addEntry() {
+  if (!checkCurrEntryFilled(currEntryElement)) { 
+    return;
+  }
+
+  numEntry++; // Increment numEntry counter
+
+  // Create a new entry div
+  const entryDiv = document.createElement("div");
+  entryDiv.id = "entry-" + numEntry;
+  entryDiv.className = "entry flex flex-row mb-4 gap-1 w-full";
+
+  // Create the input field for the question
+  const questionInput = document.createElement("input");
+  questionInput.type = "text";
+  questionInput.id = "questionBox-" + numEntry;
+  questionInput.className =
+    "border border-gray-300 p-2 bg-white placeholder-gray-500 flex-grow";
+  questionInput.placeholder = "Input your question";
+
+  // Create the answer box
+  const answerBox = document.createElement("div");
+  answerBox.id = "answerBox-" + numEntry;
+  answerBox.className =
+    "border border-gray-300 p-2 bg-white text-gray-500 flex-grow";
+  answerBox.textContent = "Highlight the answer";
+
+  // Create the redo highlight button
+  const redoHighlightButton = document.createElement("button");
+  redoHighlightButton.id = "redoHighlightButton-" + numEntry;
+  redoHighlightButton.className =
+    "redoHighlightButton bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-2 rounded";
+  const redoHighlightIcon = document.createElement("i");
+  redoHighlightIcon.className = "fas fa-sync";
+  redoHighlightButton.appendChild(redoHighlightIcon);
+
+  // Create the delete entry button
+  const deleteEntryButton = document.createElement("button");
+  deleteEntryButton.id = "deleteEntryButton-" + numEntry;
+  deleteEntryButton.className =
+    "deleteEntryButton bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-2 rounded";
+  const deleteEntryIcon = document.createElement("i");
+  deleteEntryIcon.className = "fas fa-trash";
+  deleteEntryButton.appendChild(deleteEntryIcon);
+
+  deleteEntryButton.onclick = function () {
+    deleteEntry(entryDiv);
+  };
+
+  // Append the elements to the entry div
+  entryDiv.appendChild(questionInput);
+  entryDiv.appendChild(answerBox);
+  entryDiv.appendChild(redoHighlightButton);
+  entryDiv.appendChild(deleteEntryButton);
+
+  if (currEntryElement) {
+    unhighlightEntry(currEntryElement);
+  }
+
+  currEntryElement = entryDiv;
+
+  highlightEntry(currEntryElement);
+
+  // Get the entry container div and append the new entry div
+  const entryContainer = document.getElementById("entryContainer");
+  entryContainer.insertBefore(entryDiv, entryContainer.lastElementChild);
+}
+
+// Function to handle the deletion of an entry
+function deleteEntry(entryDiv) {
+  entryDiv.remove(); // Remove the entry div
+  numEntry--; // Decrement numEntry counter
+}
+
+// Function to check if the last entry question and answer field is filled
+function checkCurrEntryFilled(entryDiv){
+  if (entryDiv == null) {
+    return true;
+  }
+
+  const questionInput = entryDiv.querySelector("input");
+  const answerBox = entryDiv.querySelector("div");
+
+  if (questionInput.value == "" || answerBox.textContent == "Highlight the answer") {
+    Swal.fire({
+      icon: "error",
+      title: "Oops...",
+      text: "Please fill up the current entry before adding a new one!",
+    });
+    return false;
+  } else {
+    return true;
+  }
+}
+
+// Highlighting of selected entryElement
+function highlightEntry(entryElement) {
+  entryElement.classList.add("ring-4", "ring-blue-500", "animate-ring", "rounded-lg");
+}
+
+// Unhighlighting of selected entryElement
+function unhighlightEntry(entryElement) {
+  entryElement.classList.remove("ring-4", "ring-blue-500", "animate-ring", "rounded-lg");
+}

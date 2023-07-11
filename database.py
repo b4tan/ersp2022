@@ -15,12 +15,12 @@ class Users(UserMixin, Base):
     def get_id(self):
         return str(self.username)
 
-class Session(Base):
+class TrainSession(Base):
     __tablename__ = 'sessions'
     session_id = Column(String(64), primary_key=True, nullable=False)
     username = Column(String(128), nullable=False)
-    timestamp = Column(DATETIME, nullable=False)
-
+    datetime = Column(DATETIME, nullable=False)
+    docs = Column(SMALLINT, nullable=False)
 
 class Annotation(Base):
     __tablename__ = 'annotations'
@@ -32,11 +32,6 @@ class Annotation(Base):
     bbox = Column(LONGTEXT, nullable=False)
     page_size = Column(TINYTEXT, nullable=False)
     pdf_hash = Column(String(64), nullable=False)
-
-class NumDocs(Base):
-    __tablename__ = 'num_docs'
-    session_id = Column(String(64), primary_key=True, nullable=False)
-    docs = Column(SMALLINT, nullable=False)
 
 class Model(Base):
     __tablename__ = 'models'
@@ -101,14 +96,6 @@ def saveAnnotations(session_id, con, que, ans, bbx, ps, pdf_h):
     except:
         return False
 
-def incrementNumDocs(session_id):
-    item = session.query(NumDocs).filter_by(session_id=session_id).first()
-    if item:
-        item.docs += 1
-        session.merge(item)
-    else:
-        session.add(NumDocs(session_id=session_id, docs=1))
-    session.commit()
 
 def downloadCSV(session_id):
     data = session.query(Annotation).filter_by(session_id=session_id).all()
@@ -163,6 +150,22 @@ def get_existing_model(model_id):
     existing_model = session.query(Model).filter_by(model_id=model_id).first()
     return existing_model
 
-def save_datetime(datetime):
-    pass
+def update_docs_and_datetime(session_id, username, datetime):
+    item = session.query(TrainSession).filter_by(session_id=session_id).first()
+    if item:
+        item.datetime = datetime
+        item.docs += 1
+        session.merge(item)
+    else:
+        session.add(TrainSession(session_id=session_id,
+                            username=username,
+                            datetime=datetime,
+                            docs=1))
+    session.commit()
+
+def get_train_table():
+    rows = session.query(TrainSession).all()
+    return [[item.session_id, item.username, item.datetime, item.docs] for item in rows]
+
+
 

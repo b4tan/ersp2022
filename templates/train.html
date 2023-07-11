@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/trainstyle.css') }}">
+  <link rel="preconnect" href="https://rsms.me/">
+  <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/list.js/2.3.1/list.min.css">
+  <title>Not Sure What to Name This</title>
+</head>
+
+<body>
+  <div class="title">
+    <div class="title-text">No Longer ISPO Assistant</div>
+    <div class="title-text2"> Develop a question answering model to answer questions for your PDFs! </div>
+  </div>
+  <div class="panels">
+    <div class="panel">
+      <!-- Table Panel -->
+      <div id="my-list">
+        <input class="search" placeholder="Search">
+        <table>
+          <thead>
+            <tr>
+              <th class="sort" data-sort="username">Username</th>
+              <th class="sort" data-sort="datetime">Time Annotated</th>
+              <th class="sort" data-sort="num_docs"># Documents Annotated</th>
+            </tr>
+          </thead>
+          <tbody class="list">
+            <!-- Dynamic rows will be inserted here -->
+          </tbody>
+        </table>
+      </div>
+  </div>
+    <div class="panel">
+      <!-- Model Selection Panel -->
+    </div>
+  </div>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/list.js/2.3.1/list.min.js"></script>
+  <script src="{{ url_for('static', filename='js/train.js') }}"></script>
+</body>
+
+</html>

@@ -86,7 +86,7 @@ def login():
             return error('User could not be logged in!')
         login_user(user)
         new_session_id = sha256((user.username + str(datetime.today())).encode('utf-8')).hexdigest()
-        app.logger.info(f"Logging in {user.username} into session: {new_session_id}")
+        app.logger.debug(f"Logging in {user.username} into session: {new_session_id}")
         # Save session_id to cookies
         session["session_id"] = new_session_id
         return success('User logged in!')
@@ -119,7 +119,7 @@ def load_annotate_page():
 def upload():
     curr_session_id = session["session_id"]
     session_dict[curr_session_id] = Session(curr_session_id)
-    app.logger.info(f"User {current_user.username} starting annotation with session: {curr_session_id}")
+    app.logger.debug(f"User {current_user.username} starting annotation with session: {curr_session_id}")
     
     # PDFs needed to get bbox
     file = request.files['pdfs']
@@ -134,9 +134,6 @@ def upload():
         
         if len(cont) == 0:
             return error('Cannot read that PDF!')
-        
-        # Example of PDF hashing
-        # print('HASHING: ' + sha256(file_bytes).hexdigest())
  
         session_dict[curr_session_id].add_pdf(PDF(filename, file_bytes, cont, bb, ps))
         return success(f'{bad_pdf_msg}')
@@ -188,7 +185,7 @@ def annotate(index):
         pdf_h=sha256(session_dict[curr_session_id].pdfs[index].bytes + session_dict[curr_session_id].pdfs[index].filename.encode('utf-8')).hexdigest()
     )
     if saved:
-        database.incrementNumDocs(curr_session_id)
+        database.update_docs_and_datetime(curr_session_id, current_user.username, datetime.today())
         return success('Annotations saved!')
     return error('Annotation saving failed!')
 
@@ -204,17 +201,14 @@ def get_CSV():
                             mimetype='text/csv',
                             download_name='annotations.csv')
 
-# # testing purposes - bryant
-# @app.route('/highlight')
-# def highlight():
-#     return render_template('highlightpdf.html')
-
 @app.route('/train', methods=['GET', 'POST'])
 @login_required
 def train():
     if request.method == 'GET':
         # Need to show a table with sessions (hidden), usernames, num_docs annotated, and timestamp
-        return render_template('train.html')
+        train_table = database.get_train_table()
+        # Using Jinja2 templating to fill in table
+        return render_template('train.html', table=train_table)
     
     # Input: List of session_ids and architecture to do training
     session_ids = request.form.get('session_ids') # This may or may not be wrong according to frontend implementation

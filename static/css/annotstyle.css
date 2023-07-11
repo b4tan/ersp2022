@@ -79,3 +79,10 @@ body {
 .animate-ring {
   animation: ring-animation 1s infinite;
 }
+
+#textLayer > span{
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+}

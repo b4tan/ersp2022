@@ -1,11 +1,13 @@
 var pdfjsLib = window["pdfjs-dist/build/pdf"];
 pdfjsLib.GlobalWorkerOptions.workerSrc =
-  "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.7.107/pdf.worker.min.js";
+  "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.8.162/pdf.worker.min.js";
 
 let currentDoc = null;
 let numPages = 0;
 let currentIndex = 0;
 let pdfName = null;
+let pdfAnswers = null;
+let pdfQuestions = null;
 let numEntry = 0;
 let currEntryElement = null;
 
@@ -14,6 +16,7 @@ let prevButton = document.getElementById("prevButton");
 let nextButton = document.getElementById("nextButton");
 let fileName = document.getElementById("fileName");
 let addEntryButton = document.getElementById("addEntryButton");
+let entryContainer = document.getElementById("entryContainer");
 
 window.onload = async function () {
   await renderAnnotatePage();
@@ -57,9 +60,9 @@ function getPDF(index) {
         // You can use this to show PDF's filename!
         pdfName = data.filename;
         // This is a list of the answers that already existed in db
-        const pdfAnswers = data.answer;
+        pdfAnswers = data.answer;
         // This is a list of the questions that already existed in db
-        const pdfQuestions = data.question;
+        pdfQuestions = data.question;
 
         pdfjsLib.getDocument({ data: pdfBytes }).promise.then((pdf) => {
           currentDoc = pdf;
@@ -104,17 +107,39 @@ function renderPage(pageNumber) {
       const scaledViewport = page.getViewport({ scale });
 
       const canvas = document.createElement("canvas");
-      canvas.style.display = "block";
+      // canvas.style.display = "block";
       canvas.height = scaledViewport.height;
       canvas.width = scaledViewport.width;
-      canvas.style.paddingBottom = "10px";
+      // canvas.style.paddingBottom = "10px";
       pageContainer.appendChild(canvas);
 
       const renderContext = {
         canvasContext: canvas.getContext("2d"),
         viewport: scaledViewport,
       };
-      page.render(renderContext).promise;
+
+      let renderTask = page.render(renderContext);
+
+      renderTask.promise.then(() => {
+        return page.getTextContent();
+      }).then((textContent) => {
+
+        const textLayerDiv = document.createElement("div");
+        textLayerDiv.className = "textLayer";
+        textLayerDiv.style.position = "absolute";
+        textLayerDiv.style.left = canvas.offsetLeft + "px";
+        textLayerDiv.style.top = canvas.offsetTop + "px";
+        textLayerDiv.style.height = canvas.offsetHeight + "px";
+        textLayerDiv.style.width = canvas.offsetWidth + "px";
+        pageContainer.appendChild(textLayerDiv);
+      
+        pdfjsLib.renderTextLayer({
+          textContentSource: textContent,
+          container: textLayerDiv,
+          viewport: scaledViewport
+        });
+      });
+
     });
   } else {
     pdfContainer
@@ -180,7 +205,7 @@ async function nextPDF() {
 
 // Function to handle the addition of a new entry
 function addEntry() {
-  if (!checkCurrEntryFilled(currEntryElement)) { 
+  if (!checkCurrEntryFilled()) {
     return;
   }
 
@@ -212,7 +237,7 @@ function addEntry() {
   redoHighlightButton.className =
     "redoHighlightButton bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-2 rounded";
   const redoHighlightIcon = document.createElement("i");
-  redoHighlightIcon.className = "fas fa-sync";
+  redoHighlightIcon.className = "fas fa-pen-to-square";
   redoHighlightButton.appendChild(redoHighlightIcon);
 
   // Create the delete entry button
@@ -235,15 +260,14 @@ function addEntry() {
   entryDiv.appendChild(deleteEntryButton);
 
   if (currEntryElement) {
-    unhighlightEntry(currEntryElement);
+    unselectEntry(currEntryElement);
   }
 
   currEntryElement = entryDiv;
 
-  highlightEntry(currEntryElement);
+  selectEntry(currEntryElement);
 
   // Get the entry container div and append the new entry div
-  const entryContainer = document.getElementById("entryContainer");
   entryContainer.insertBefore(entryDiv, entryContainer.lastElementChild);
 }
 
@@ -254,15 +278,18 @@ function deleteEntry(entryDiv) {
 }
 
 // Function to check if the last entry question and answer field is filled
-function checkCurrEntryFilled(entryDiv){
-  if (entryDiv == null) {
+function checkCurrEntryFilled() {
+  if (currEntryElement == null) {
     return true;
   }
 
-  const questionInput = entryDiv.querySelector("input");
-  const answerBox = entryDiv.querySelector("div");
+  const questionInput = currEntryElement.querySelector("input");
+  const answerBox = currEntryElement.querySelector("div");
 
-  if (questionInput.value == "" || answerBox.textContent == "Highlight the answer") {
+  if (
+    questionInput.value == "" ||
+    answerBox.textContent == "Highlight the answer"
+  ) {
     Swal.fire({
       icon: "error",
       title: "Oops...",
@@ -275,11 +302,21 @@ function checkCurrEntryFilled(entryDiv){
 }
 
 // Highlighting of selected entryElement
-function highlightEntry(entryElement) {
-  entryElement.classList.add("ring-4", "ring-blue-500", "animate-ring", "rounded-lg");
+function selectEntry(entryElement) {
+  entryElement.classList.add(
+    "ring-4",
+    "ring-blue-500",
+    "animate-ring",
+    "rounded-lg"
+  );
 }
 
 // Unhighlighting of selected entryElement
-function unhighlightEntry(entryElement) {
-  entryElement.classList.remove("ring-4", "ring-blue-500", "animate-ring", "rounded-lg");
+function unselectEntry(entryElement) {
+  entryElement.classList.remove(
+    "ring-4",
+    "ring-blue-500",
+    "animate-ring",
+    "rounded-lg"
+  );
 }

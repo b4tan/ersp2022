@@ -8,7 +8,6 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/trainstyle.css') }}">
   <link rel="preconnect" href="https://rsms.me/">
   <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/list.js/2.3.1/list.min.css">
   <title>Not Sure What to Name This</title>
 </head>
 
@@ -20,22 +19,38 @@
   <div class="panels">
     <div class="panel">
       <!-- Table Panel -->
-      <div id="my-list">
+      <div id="selectionTable">
         <input class="search" placeholder="Search">
         <table>
           <thead>
             <tr>
+              <th>
+                <div class="checkbox">
+                  <input type="checkbox" id="selectAll">
+                </div>
+              </th>
               <th class="sort" data-sort="username">Username</th>
               <th class="sort" data-sort="datetime">Time Annotated</th>
               <th class="sort" data-sort="num_docs"># Documents Annotated</th>
             </tr>
           </thead>
           <tbody class="list">
-            <!-- Dynamic rows will be inserted here -->
+            {% for row in table %}
+            <tr>
+              <td>
+                <div class="checkbox">
+                  <input type="checkbox" data-session="{{ row[0] }}">
+                </div>
+              </td>
+              <td class="username">{{ row[1] }}</td>
+              <td class="datetime">{{ row[2] }}</td>
+              <td class="num_docs">{{ row[3] }}</td>
+            </tr>
+            {% endfor %}
           </tbody>
         </table>
       </div>
-  </div>
+    </div>
     <div class="panel">
       <!-- Model Selection Panel -->
     </div>

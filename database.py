@@ -146,7 +146,11 @@ def save_model(session_id, model_id, architecture, save_path):
     except:
         return False
 
-def get_existing_model(model_id):
+def get_model_names():
+    models = session.query(Model).all()
+    return [item.model_id for item in models]
+
+def find_model(model_id):
     existing_model = session.query(Model).filter_by(model_id=model_id).first()
     return existing_model
 
@@ -166,6 +170,11 @@ def update_docs_and_datetime(session_id, username, datetime):
 def get_train_table():
     rows = session.query(TrainSession).all()
     return [[item.session_id, item.username, item.datetime, item.docs] for item in rows]
+
+def get_predict_table():
+    pass
+
+
 
 
 

@@ -206,9 +206,17 @@ def get_CSV():
 def train():
     if request.method == 'GET':
         # Need to show a table with sessions (hidden), usernames, num_docs annotated, and timestamp
+
+        database.update_docs_and_datetime('dummy_session', 'user1', datetime.today())
+        database.update_docs_and_datetime('dummy_session', 'user1', datetime.today())
+        from time import sleep
+        sleep(5)
+        database.update_docs_and_datetime('dummy_session2', 'user2', datetime.today())
+
         train_table = database.get_train_table()
+        model_names = database.get_model_names()
         # Using Jinja2 templating to fill in table
-        return render_template('train.html', table=train_table)
+        return render_template('train.html', table=train_table, models=model_names)
     
     # Input: List of session_ids and architecture to do training
     session_ids = request.form.get('session_ids') # This may or may not be wrong according to frontend implementation
@@ -228,15 +236,6 @@ def train():
         return success('Model training success!')
     except:
         return error('Model training error!')
-    
-# This route is just to check if the user's
-# model_id is already being used
-@app.route('/train/model_id/<string:id>')
-@login_required
-def validate_model_id(id):
-    if database.get_existing_model(id) is None:
-        return jsonify({'model_exists': False}), 200
-    return jsonify({'model_exists': True}), 200
 
 @app.route('/predict', methods=['GET', 'POST'])
 @login_required
@@ -246,7 +245,7 @@ def predict():
         return render_template('predict.html')
     
     model_id = request.form.get('model_id')
-    model_info = database.get_existing_model(model_id)
+    model_info = database.find_model(model_id)
     curr_model, curr_tokenzier = model.load(model_info.architecture, model_info.save_path)
     # TODO - Need to get predict dataset, which will come from new PDF uploads
 

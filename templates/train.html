@@ -13,31 +13,27 @@
 
 <body>
   <div class="title">
-    <div class="title-text">No Longer ISPO Assistant</div>
-    <div class="title-text2"> Develop a question answering model to answer questions for your PDFs! </div>
+    <div class="title-text">Training</div>
+    <div class="title-text2">Select which annotations you want to train your model with!</div>
   </div>
   <div class="panels">
-    <div class="panel">
+    <div class="panel" id="selection-panel">
       <!-- Table Panel -->
       <div id="selectionTable">
-        <input class="search" placeholder="Search">
+        <input class="search" placeholder="Search for annotations">
         <table>
           <thead>
             <tr>
-              <th>
-                <div class="checkbox">
-                  <input type="checkbox" id="selectAll">
-                </div>
-              </th>
+              <th><div class="checkbox"><input type="checkbox" id="selectAll"></div></th>
               <th class="sort" data-sort="username">Username</th>
               <th class="sort" data-sort="datetime">Time Annotated</th>
-              <th class="sort" data-sort="num_docs"># Documents Annotated</th>
+              <th class="sort" data-sort="num_docs"># Documents</th>
             </tr>
           </thead>
           <tbody class="list">
             {% for row in table %}
             <tr>
-              <td>
+              <td class="checkbox-cell">
                 <div class="checkbox">
                   <input type="checkbox" data-session="{{ row[0] }}">
                 </div>
@@ -51,7 +47,7 @@
         </table>
       </div>
     </div>
-    <div class="panel">
+    <div class="panel" id="model-panel">
       <!-- Model Selection Panel -->
     </div>
   </div>

@@ -210,11 +210,13 @@ def train():
         database.update_docs_and_datetime('dummy_session', 'user1', datetime.today())
         database.update_docs_and_datetime('dummy_session', 'user1', datetime.today())
         from time import sleep
-        sleep(5)
+        sleep(1)
         database.update_docs_and_datetime('dummy_session2', 'user2', datetime.today())
 
         train_table = database.get_train_table()
-        model_names = database.get_model_names()
+        #model_names = database.get_model_names()
+
+        model_names = ['model1', 'model2', 'model3']
         # Using Jinja2 templating to fill in table
         return render_template('train.html', table=train_table, models=model_names)
     

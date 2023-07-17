@@ -205,14 +205,6 @@ def get_CSV():
 @login_required
 def train():
     if request.method == 'GET':
-        # Need to show a table with sessions (hidden), usernames, num_docs annotated, and timestamp
-
-        database.update_docs_and_datetime('dummy_session', 'user1', datetime.today())
-        database.update_docs_and_datetime('dummy_session', 'user1', datetime.today())
-        from time import sleep
-        sleep(1)
-        database.update_docs_and_datetime('dummy_session2', 'user2', datetime.today())
-
         train_table = database.get_train_table()
         #model_names = database.get_model_names()
 
@@ -221,11 +213,16 @@ def train():
         return render_template('train.html', table=train_table, models=model_names)
     
     # Input: List of session_ids and architecture to do training
-    session_ids = request.form.get('session_ids') # This may or may not be wrong according to frontend implementation
-    model_id = request.form.get('model_id')
-    architecture = request.form.get('architecture')
-
+    data = request.get_json()
+    session_ids = data.get('session_ids')
+    model_id = data.get('model_id')
+    architecture = data.get('architecture')
     curr_session_id = session["session_id"]
+
+    # Can't fully test without code to create some fake annotations
+    from time import sleep
+    sleep(5)
+    return success("Nice")
 
     try:
         session_dict[curr_session_id].add_model(architecture)

@@ -62,7 +62,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/list.js/2.3.1/list.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.7.12/dist/sweetalert2.all.min.js"></script>
   <script src="{{ url_for('static', filename='js/train.js') }}"></script>
-  <script>const existing_model_ids = {{ models|safe }};</script>
+  <script>const existing_model_ids = {{ models | safe }};</script>
 </body>
 
 </html>

@@ -35,9 +35,10 @@ class Annotation(Base):
 
 class Model(Base):
     __tablename__ = 'models'
-    session_id = Column(String(64), nullable=False)
     model_id = Column(String(128), primary_key=True, nullable=False)
     architecture = Column(TINYTEXT, nullable=False)
+    username = Column(String(128), nullable=False)
+    datetime = Column(DATETIME, nullable=False)
     save_path = Column(TEXT, nullable=False)
 
 engine = create_engine('mysql+mysqlconnector://root:root@mysql-db:3306/ersp', echo=True)
@@ -134,11 +135,12 @@ def train_dataset(session_ids, architecture):
     dataset = Dataset.from_list(dataset)
     return dataset
 
-def save_model(session_id, model_id, architecture, save_path):
+def save_model(model_id, architecture, username, datetime, save_path):
     try:
-        model = Model(session_id=session_id,
-                      model_id=model_id,
+        model = Model(model_id=model_id,
                       architecture=architecture,
+                      username=username,
+                      datetime=datetime,
                       save_path=save_path)
         session.add(model)
         session.commit()
@@ -172,7 +174,10 @@ def get_train_table():
     return [[item.session_id, item.username, item.datetime, item.docs] for item in rows]
 
 def get_predict_table():
-    pass
+    models = session.query(Model).all()
+    return [[item.model_id, item.architecture, item.username, item.datetime] for item in models]
+
+    
 
 
 

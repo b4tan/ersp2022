@@ -231,22 +231,52 @@ def train():
                                 session_dict[curr_session_id].model,
                                 session_dict[curr_session_id].tokenizer,
                                 dataset)
-        database.save_model(curr_session_id, model_id, architecture, path_saved)
+        database.save_model(model_id, architecture, current_user.username, datetime.today(), path_saved)
         return success('Model training success!')
     except:
         return error('Model training error!')
 
 @app.route('/predict', methods=['GET', 'POST'])
 @login_required
-def predict():
+def predict_model_choice():
     if request.method == 'GET':
-        # Need to show a table with model_ids, architecture, username that trained according to session_id
-        return render_template('predict.html')
+        #predict_table = database.get_predict_table()
+        predict_table = [['modelID1', 'roberta', 'user1', '1990 11:19:29'],
+         ['modelID2', 'roberta', 'user10', '1920 10:89:29'],
+         ['modelID69', 'impira', 'user2', '1920 10:09:29'],
+         ['modelID3', 'roberta', 'user3', '1920 10:49:29'],
+         ['modelID4', 'impira', 'user15', '1920 1123:19:29'],
+         ['modelID5', 'roberta', 'user10', '1920 12:19:29'],
+         ['modelID3', 'roberta', 'user3', '1920 10:49:29'],
+         ['modelID4', 'impira', 'user15', '1920 1123:19:29'],
+         ['modelID5', 'roberta', 'user10', '1920 12:19:29'],
+         ['modelID3', 'roberta', 'user3', '1920 10:49:29'],
+         ['modelID4', 'impira', 'user15', '1920 1123:19:29'],
+         ['modelID5', 'roberta', 'user10', '1920 12:19:29']]
+
+        return render_template('predict.html', models=predict_table)
     
-    model_id = request.form.get('model_id')
-    model_info = database.find_model(model_id)
-    curr_model, curr_tokenzier = model.load(model_info.architecture, model_info.save_path)
-    # TODO - Need to get predict dataset, which will come from new PDF uploads
+    try:
+        model_id = request.form.get('model_id')
+        model_info = database.find_model(model_id)
+        curr_session_id = session['session_id']
+        session_dict[curr_session_id].model, session_dict[curr_session_id].tokenizer = model.load(model_info.architecture, model_info.save_path)
+        # Redirect to predict/upload page
+        return success('Predict model selection success.')
+    except:
+        return error('Predict model selection failed.')
+
+@app.route('/predict/upload', methods=['GET', 'POST'])
+@login_required
+def predict_upload():
+    # Page to let the user upload some prediction docs and input some questions
+    pass
+
+@app.route('/predict/<int:index>', methods=['GET', 'POST'])
+@login_required
+def predict_render(index):
+    # Show each highlighted document to the user
+    pass
 
 # Helper functions
 def error(message):

@@ -106,11 +106,11 @@ function renderPage(pageNumber) {
 
       const scaledViewport = page.getViewport({ scale });
 
+      pageContainer.style.setProperty("--scale-factor", scale);
+
       const canvas = document.createElement("canvas");
-      // canvas.style.display = "block";
       canvas.height = scaledViewport.height;
       canvas.width = scaledViewport.width;
-      // canvas.style.paddingBottom = "10px";
       pageContainer.appendChild(canvas);
 
       const renderContext = {
@@ -126,11 +126,6 @@ function renderPage(pageNumber) {
 
         const textLayerDiv = document.createElement("div");
         textLayerDiv.className = "textLayer";
-        textLayerDiv.style.position = "absolute";
-        textLayerDiv.style.left = canvas.offsetLeft + "px";
-        textLayerDiv.style.top = canvas.offsetTop + "px";
-        textLayerDiv.style.height = canvas.offsetHeight + "px";
-        textLayerDiv.style.width = canvas.offsetWidth + "px";
         pageContainer.appendChild(textLayerDiv);
       
         pdfjsLib.renderTextLayer({
@@ -214,7 +209,7 @@ function addEntry() {
   // Create a new entry div
   const entryDiv = document.createElement("div");
   entryDiv.id = "entry-" + numEntry;
-  entryDiv.className = "entry flex flex-row mb-4 gap-1 w-full";
+  entryDiv.className = "entry flex flex-row my-4 mx-1 gap-1 self-stretch";
 
   // Create the input field for the question
   const questionInput = document.createElement("input");
@@ -275,6 +270,9 @@ function addEntry() {
 function deleteEntry(entryDiv) {
   entryDiv.remove(); // Remove the entry div
   numEntry--; // Decrement numEntry counter
+  if(numEntry == 0){
+    currEntryElement = null;
+  }
 }
 
 // Function to check if the last entry question and answer field is filled

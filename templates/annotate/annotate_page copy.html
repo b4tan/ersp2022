@@ -1,0 +1,54 @@
+{% extends 'annotate/annotate.html' %} {% block head %}
+<link
+  rel="stylesheet"
+  href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css"
+/>
+<title>annotate</title>
+{% endblock %} {% block body %}
+<div class="control-buttons flex justify-center items-center p-2">
+  <button
+    id="prevButton"
+    class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-l -mr-1 z-10"
+  >
+    <i class="fas fa-arrow-left"></i>
+  </button>
+  <div id="fileName" class="bg-blue-500 text-white font-bold py-2 px-4 rounded">
+    NOFILE
+  </div>
+  <button
+    id="nextButton"
+    class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-r -ml-1 z-10"
+  >
+    <i class="fas fa-arrow-right"></i>
+  </button>
+</div>
+<div class="panels flex justify-evenly p-2">
+    <div id="entryContainer" class="flex flex-col items-start h-full overflow-auto w-1/2 bg-gray-300 rounded-1 p-4">
+
+      <!-- <div id="entry" class="flex flex-row mb-4 gap-1 w-full">
+                <input type="text" id="questionBox" class="border border-gray-300 p-2 bg-white placeholder-gray-500 flex-grow" placeholder="Input your question">
+                <div id="answerBox" class="border border-gray-300 p-2 bg-white text-gray-500 flex-grow">Highlight the answer</div>
+                <button id="redoHighlightButton" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-2 rounded">
+                    <i class="fas fa-sync"></i>
+                </button>
+                <button id="deleteEntryButton" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-2 rounded">
+                    <i class="fas fa-trash"></i>
+                </button>
+            </div> -->
+
+      <div id="buttonContainer" class="flex flex-row justify-center w-full">
+        <button
+          id="addEntryButton"
+          class="bg-green-500 hover:bg-green-700 text-white font-bold py-1 px-2 rounded-full"
+        >
+          <i class="fas fa-plus"></i>
+        </button>
+      </div>
+    </div>
+  <div class="panel w-1/2 flex justify-center items-center relative">
+    <div id="pdfContainer"></div>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.8.162/pdf.min.js"></script>
+<script src="{{ url_for('static', filename='js/annotate.js') }}"></script>
+{% endblock %}

@@ -1,6 +1,10 @@
-:root { font-family: 'Inter', sans-serif; }
+:root { 
+  font-family: 'Inter', sans-serif; 
+}
 @supports (font-variation-settings: normal) {
-  :root { font-family: 'Inter var', sans-serif; }
+  :root { 
+    font-family: 'Inter var', sans-serif; 
+  }
 }
 
 * {
@@ -21,43 +25,64 @@ body {
 
 .panels {
   display: flex;
-  flex-direction: row;
   gap: 20px;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
   width: 100%;
   height: 90%;
   overflow: hidden;
 }
 
 .panel {
-  background: #ffffff;
-  border-radius: 20px;
+  background: #ffffff4d;
   display: flex;
   flex-direction: column;
   gap: 0px;
-  /* align-items: center;
-  justify-content: center; */
-  flex-shrink: 0;
   width: 45%;
   height: 100%;
-  box-shadow: 0px 7px 5px 0px rgba(0, 0, 0, 0.25);
 }
 
 #pdfContainer {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  background-color: #cbcdcf;
   overflow: auto;
   border: 1px solid #000000;
 }
 
-#uploadMode, #annotMode {
-  width: 100%;
-  height: 100%;
-  border: 1px solid #000000;
+.page-container{
+  position: relative;
+  display: block;
+}
+
+.textLayer {
+   position: absolute;
+   left: 0;
+   top: 0;
+   right: 0;
+   bottom: 0;
+   overflow: hidden;
+   opacity: 0.2;
+   line-height: 1.0;
+}
+
+.textLayer > span{
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  font-style: inherit;
+  font-variant: inherit;
+  line-height: inherit;
+  transform-origin: 0% 0%;
+  transform: scale(1.0);
+  background-color: transparent;
+  color: inherit;
+  text-shadow: inherit;
+}
+
+::selection {
+  background-color: yellow; /* Set the desired highlight color */
+  color: black; /* Set the desired text color */
 }
 
 .hidden {
@@ -78,11 +103,4 @@ body {
 
 .animate-ring {
   animation: ring-animation 1s infinite;
-}
-
-#textLayer > span{
-  position: absolute;
-  white-space: pre;
-  cursor: text;
-  transform-origin: 0% 0%;
 }

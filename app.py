@@ -205,9 +205,16 @@ def get_CSV():
 @login_required
 def train():
     if request.method == 'GET':
-        train_table = database.get_train_table()
-        #model_names = database.get_model_names()
 
+        #train_table = database.get_train_table()
+        train_table = [['dummy_session1', 'fakeuser1', '1920 10:11:12', 4],
+         ['dummy_session2', 'fakeuser2', '1921 10:11:12', 5],
+         ['dummy_session3', 'fakeuser3', '1922 10:11:12', 6],
+         ['dummy_session4', 'fakeuser4', '1923 10:11:12', 7],
+         ['dummy_session5', 'fakeuser5', '1924 10:11:12', 8]
+         ]
+        
+        #model_names = database.get_model_names()
         model_names = ['model1', 'model2', 'model3']
         # Using Jinja2 templating to fill in table
         return render_template('train.html', table=train_table, models=model_names)

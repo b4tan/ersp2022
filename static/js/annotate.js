@@ -217,14 +217,7 @@ function addEntry() {
     deleteEntry(entryDiv);
   };
 
-
-  if (currEntryElement) {
-    unselectEntry(currEntryElement);
-  }
-
-  currEntryElement = entryDiv;
-  selectEntry(currEntryElement);
-
+  selectEntry(entryDiv);
 }
 
 // Function to handle the deletion of an entry
@@ -262,6 +255,10 @@ function checkCurrEntryFilled() {
 
 // Highlighting of selected entryElement
 function selectEntry(entryElement) {
+  if (currEntryElement != null) {
+    unselectEntry(currEntryElement);
+  }
+  currEntryElement = entryElement;
   entryElement.classList.add(
     "ring-4",
     "ring-blue-500",

@@ -12,6 +12,7 @@ import csv
 import os
 import database
 import model
+import re
 
 app = Flask(__name__)
 app.logger.setLevel(logging.DEBUG)
@@ -206,16 +207,11 @@ def get_CSV():
 def train():
     if request.method == 'GET':
 
-        #train_table = database.get_train_table()
-        train_table = [['dummy_session1', 'fakeuser1', '1920 10:11:12', 4],
-         ['dummy_session2', 'fakeuser2', '1921 10:11:12', 5],
-         ['dummy_session3', 'fakeuser3', '1922 10:11:12', 6],
-         ['dummy_session4', 'fakeuser4', '1923 10:11:12', 7],
-         ['dummy_session5', 'fakeuser5', '1924 10:11:12', 8]
-         ]
-        
-        #model_names = database.get_model_names()
-        model_names = ['model1', 'model2', 'model3']
+        database.update_docs_and_datetime('dummy_session', 'fake_user', '2023-07-21 01:55:51.812254')
+
+        train_table = database.get_train_table() 
+        model_names = database.get_model_names()
+
         # Using Jinja2 templating to fill in table
         return render_template('train.html', table=train_table, models=model_names)
     
@@ -226,19 +222,22 @@ def train():
     architecture = data.get('architecture')
     curr_session_id = session["session_id"]
 
-    # Can't fully test without code to create some fake annotations
-    from time import sleep
-    sleep(5)
-    return success("Nice")
-
     try:
-        session_dict[curr_session_id].add_model(architecture)
-        dataset = database.train_dataset(session_ids, architecture)
-        path_saved = model.train(architecture,
-                                session_dict[curr_session_id].model,
-                                session_dict[curr_session_id].tokenizer,
-                                dataset)
-        database.save_model(model_id, architecture, current_user.username, datetime.today(), path_saved)
+        # session_dict[curr_session_id].add_model(architecture)
+        # dataset = database.train_dataset(session_ids, architecture)
+        # path_saved = model.train(architecture,
+        #                         session_dict[curr_session_id].model,
+        #                         session_dict[curr_session_id].tokenizer,
+        #                         dataset)
+        existing = database.find_model(model_id)
+        while existing is not None:
+            model_id = increment_model_name(model_id)
+            existing = database.find_model(model_id)
+        
+        path_saved = 'fake_path'
+        saved = database.save_model(model_id, architecture, current_user.username, datetime.today(), path_saved)
+        if not saved:
+            raise Exception
         return success('Model training success!')
     except:
         return error('Model training error!')
@@ -247,20 +246,7 @@ def train():
 @login_required
 def predict_model_choice():
     if request.method == 'GET':
-        #predict_table = database.get_predict_table()
-        predict_table = [['modelID1', 'roberta', 'user1', '1990 11:19:29'],
-         ['modelID2', 'roberta', 'user10', '1920 10:89:29'],
-         ['modelID69', 'impira', 'user2', '1920 10:09:29'],
-         ['modelID3', 'roberta', 'user3', '1920 10:49:29'],
-         ['modelID4', 'impira', 'user15', '1920 1123:19:29'],
-         ['modelID5', 'roberta', 'user10', '1920 12:19:29'],
-         ['modelID3', 'roberta', 'user3', '1920 10:49:29'],
-         ['modelID4', 'impira', 'user15', '1920 1123:19:29'],
-         ['modelID5', 'roberta', 'user10', '1920 12:19:29'],
-         ['modelID3', 'roberta', 'user3', '1920 10:49:29'],
-         ['modelID4', 'impira', 'user15', '1920 1123:19:29'],
-         ['modelID5', 'roberta', 'user10', '1920 12:19:29']]
-
+        predict_table = database.get_predict_table()
         return render_template('predict.html', models=predict_table)
     
     try:
@@ -310,6 +296,16 @@ def context_bbox_ps(file_bytes):
 
     print(f'New annots added -- page_size: {repr(ps)}')
     return text, word_info, ps
+def increment_model_name(filename):
+    pattern = r"^(.+)\s+\((\d+)\)$"
+    match = re.match(pattern, filename)
+    if match:
+        filename_before_integer = match.group(1)
+        integer_group = match.group(2)
+        if integer_group is not None:
+            integer_value = int(integer_group) + 1
+        return f"{filename_before_integer} ({integer_value})"
+    return f"{filename} (1)"
 
 if __name__ == "__main__":
     app.run(host='0.0.0.0', port=8102, debug=True) 

@@ -1,6 +1,7 @@
 from sqlalchemy import create_engine, Column, String, Integer
 from sqlalchemy.orm import sessionmaker, declarative_base
 from sqlalchemy.dialects.mysql import LONGTEXT, TEXT, TINYTEXT, SMALLINT, INTEGER, DATETIME
+from sqlalchemy.exc import IntegrityError
 from flask_login import UserMixin
 from ast import literal_eval
 from datasets import Dataset
@@ -41,7 +42,7 @@ class Model(Base):
     datetime = Column(DATETIME, nullable=False)
     save_path = Column(TEXT, nullable=False)
 
-engine = create_engine('mysql+mysqlconnector://root:root@mysql-db:3306/ersp', echo=True)
+engine = create_engine('mysql+mysqlconnector://root:root@mysql-db:3306/ersp', echo=False)
 Base.metadata.bind = engine
 
 # NOT the same as the session_id.
@@ -145,6 +146,10 @@ def save_model(model_id, architecture, username, datetime, save_path):
         session.add(model)
         session.commit()
         return True
+    except IntegrityError as e:
+        print("IntegrityError during save_model:", e)
+        session.rollback()
+        return False
     except:
         return False
 
@@ -176,6 +181,34 @@ def get_train_table():
 def get_predict_table():
     models = session.query(Model).all()
     return [[item.model_id, item.architecture, item.username, item.datetime] for item in models]
+
+def fakeAnnotations():
+    annots = session.query(Annotation).filter_by(pdf_hash='none').first()
+    if annots is not None:
+        return True
+    
+    update_docs_and_datetime('dummy_session', 'fake_user', '2023-07-21 01:55:51.812254')
+
+    con = "4655 Great America Parkway, Suite #601, Santa Clara, CA 95054 www.amperecomputing.com August 18, 2020 Internship Extension Dear We are pleased to extend your full-time temporary employment in the position of Hardware Engineering Intern, at Ampere Computing LLC, a Delaware limited liability company (the “Company”). This offer letter (“Offer Letter”) sets forth the terms and conditions of your proposed employment with the Company. Your employment with the Company which commenced on June 15, 2020 is expected to end on September 18, 2020, unless terminated sooner. The internship will be a remote based assignment. You will not be required to travel to an Ampere office at this time. You will report to Hardik Senjalia, however, the reporting structure may change at the Company's discretion. Your job duties are those reasonably assigned to the position for which you are hired, whether or not expressly included in a job description. You may also be assigned such other duties that may be asked of you by your supervisor or another Company manager. The full-time work week is Monday through Thursday/Friday with typical work hours expected to be 40 hours per week (full-time). We are offering you a compensation package which includes the following elements each of which is conditioned upon your continued employment: ● You will be paid an hourly rate of $35.58. As a non-exempt employee, if applicable, you will be paid overtime as required by law and in accordance with the standard payroll practice of the Company. Your wages will be subject to deductions for taxes and other withholdings as required by law or the policies of the Company. Atoorina Hanna Ampere Talent Acquisition Team"
+    ans = [{'text': ['Ampere Computing LLC'], 'answer_start': [240]}, {'text': ['$35.58'], 'answer_start': [1360]}]
+    que = ['What is the employer for this position?', 'What is the salary for this position?']
+    
+    entries = [Annotation(
+        session_id = 'dummy_session',
+        context = con,
+        question = q,
+        answer = repr(a),
+        bbox = 'none',
+        page_size = 'none',
+        pdf_hash = 'none',
+        ) for q, a in zip(que, ans)]
+    
+    try:
+        session.add_all(entries)
+        session.commit()
+        return True
+    except:
+        return False
 
     
 

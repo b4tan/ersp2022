@@ -15,6 +15,8 @@
 # limitations under the License.
 
 import numpy as np
+import math
+import re
 import torch
 from torch.utils.data import DataLoader
 from datasets import Dataset
@@ -26,13 +28,16 @@ from transformers import (
     AutoConfig,
     AutoTokenizer,
     AutoModelForQuestionAnswering,
-    AutoModelForDocumentQuestionAnswering
+    AutoModelForDocumentQuestionAnswering,
+    get_scheduler
 )
 from transformers.utils import check_min_version
 from transformers.utils.versions import require_version
 from utils_qa import postprocess_qa_predictions
 from bbox import get_bbox_from_char_index, normalize_bbox
 from ast import literal_eval
+from tqdm.auto import tqdm
+import os
 
 check_min_version("4.26.0.dev0")
 require_version("datasets>=1.8.0", "To fix: pip install -r https://github.com/huggingface/transformers/blob/main/examples/pytorch/question-answering/requirements.txt")
@@ -44,9 +49,12 @@ config = {
     'pad_to_max_length': False,
     'preprocessing_num_workers': 4,
     'overwrite_cache': False,
+    'per_device_train_batch_size': 8,
     'per_device_eval_batch_size': 8,
     'n_best_size': 10,
     'null_score_diff_threshold': 0.0,
+    'gradient_accumulation_steps': 1,
+    'num_train_epochs': 3,
 }
 
 def load_model(architecture, path):
@@ -67,19 +75,234 @@ def load_model(architecture, path):
         )
     return model, tokenizer
 
-def train(architecture, model, tokenizer, dataset):
+def train(architecture, model, tokenizer, dataset, save_path):
     # Create accelerator
-    accelerator = Accelerator()
+    accelerator = Accelerator(gradient_accumulation_steps=config['gradient_accumulation_steps'])
+
     # Set seed
     if config['seed'] is not None:
         set_seed(config['seed'])
+
+    accelerator.wait_for_everyone()
+
     column_names = dataset.column_names
     question_column_name = "question" if "question" in column_names else column_names[0]
     context_column_name = "context" if "context" in column_names else column_names[1]
     answer_column_name = "answers" if "answers" in column_names else column_names[2]
-    pad_on_right = tokenizer.padding_side == "right"
 
-    # Should return path of saved model
+    if architecture == 'impira':
+        bbox_column_name = "bbox"
+        page_column_name = "page_size"
+
+    pad_on_right = tokenizer.padding_side == "right"
+    max_seq_length = min(config['max_seq_length'], tokenizer.model_max_length)
+
+    # LAYOUTLMEDITS
+    def get_word_index_from_char_index(text, char_index):
+        char_intervals = [(m.start(), m.end()-1) for m in re.finditer(r'\S+', text)]
+        for index, interval in enumerate(char_intervals):
+            if interval[0] <= char_index <= interval[1]:
+                return index
+        return None
+
+    def get_bbox_from_char_index(text, char_index, word_info):
+        word_index = get_word_index_from_char_index(text, char_index)
+        if word_index != None:
+            if len(word_info) < word_index:
+                return (0,0,0,0)
+            else:
+                return word_info[word_index][:4]
+        else:
+            # Find the nearest bbox
+            offset = 1
+            nearest = None
+            while nearest == None:
+                nearest = get_word_index_from_char_index(text, char_index + offset)
+                if nearest != None:
+                    break
+                nearest = get_word_index_from_char_index(text, char_index - offset)
+                offset += 1
+            if len(word_info) >= nearest:
+                return word_info[nearest][:4]
+            else:
+                return (0,0,0,0)
+
+    def normalize_bbox(bbox, width, height):
+        return [
+            int(1000 * (bbox[0] / width)),
+            int(1000 * (bbox[1] / height)),
+            int(1000 * (bbox[2] / width)),
+            int(1000 * (bbox[3] / height))
+        ]
+
+    def prepare_train_features(examples):
+        examples[question_column_name] = [q.lstrip() for q in examples[question_column_name]]
+        tokenized_examples = tokenizer(
+            examples[question_column_name if pad_on_right else context_column_name],
+            examples[context_column_name if pad_on_right else question_column_name],
+            truncation="only_second" if pad_on_right else "only_first",
+            max_length=max_seq_length,
+            stride=config['doc_stride'],
+            return_overflowing_tokens=True,
+            return_offsets_mapping=True,
+            padding="max_length" if config['pad_to_max_length'] else False,
+        )
+
+        sample_mapping = tokenized_examples.pop("overflow_to_sample_mapping")
+        offset_mapping = tokenized_examples.pop("offset_mapping")
+
+        tokenized_examples["start_positions"] = []
+        tokenized_examples["end_positions"] = []
+
+        if architecture == 'impira':
+            tokenized_examples["bbox"] = []
+
+        for i, offsets in enumerate(offset_mapping):
+            input_ids = tokenized_examples["input_ids"][i]
+            cls_index = input_ids.index(tokenizer.cls_token_id)
+            sequence_ids = tokenized_examples.sequence_ids(i)
+            sample_index = sample_mapping[i]
+            answers = examples[answer_column_name][sample_index]
+
+            if architecture == 'impira':
+                context = examples[context_column_name][sample_index]
+                bboxes = examples[bbox_column_name][sample_index]
+                bboxes = literal_eval(bboxes)
+                page_size = examples[page_column_name][sample_index]
+
+                example_bbox = []
+                for ind, token in enumerate(offsets):
+                    if token == (0, 0) or sequence_ids[ind] != (1 if pad_on_right else 0):
+                        example_bbox.append([0, 0, 0, 0])
+                    else:
+                        token_bbox = list(get_bbox_from_char_index(context, token[0], bboxes))
+                        token_bbox = normalize_bbox(token_bbox, page_size[0], page_size[1])
+                        example_bbox.append(token_bbox)
+                tokenized_examples["bbox"].append(example_bbox)
+
+            if len(answers["answer_start"]) == 0:
+                tokenized_examples["start_positions"].append(cls_index)
+                tokenized_examples["end_positions"].append(cls_index)
+            else:
+                start_char = answers["answer_start"][0]
+                end_char = start_char + len(answers["text"][0])
+                token_start_index = 0
+                while sequence_ids[token_start_index] != (1 if pad_on_right else 0):
+                    token_start_index += 1
+
+                token_end_index = len(input_ids) - 1
+                while sequence_ids[token_end_index] != (1 if pad_on_right else 0):
+                    token_end_index -= 1
+
+                if not (offsets[token_start_index][0] <= start_char and offsets[token_end_index][1] >= end_char):
+                    tokenized_examples["start_positions"].append(cls_index)
+                    tokenized_examples["end_positions"].append(cls_index)
+                else:
+                    while token_start_index < len(offsets) and offsets[token_start_index][0] <= start_char:
+                        token_start_index += 1
+                    tokenized_examples["start_positions"].append(token_start_index - 1)
+                    while offsets[token_end_index][1] >= end_char:
+                        token_end_index -= 1
+                    tokenized_examples["end_positions"].append(token_end_index + 1)
+
+        return tokenized_examples
+
+    with accelerator.main_process_first():
+        train_dataset = dataset.map(
+        prepare_train_features,
+        batched=True,
+        num_proc=config['preprocessing_num_workers'],
+        remove_columns=column_names,
+        load_from_cache_file=True,
+        desc="Running tokenizer on train dataset",
+    )
+        
+    if config['pad_to_max_length']:
+        data_collator = default_data_collator
+    else:
+        data_collator = DataCollatorWithPadding(tokenizer, pad_to_multiple_of=(8 if accelerator.use_fp16 else None))
+    train_dataloader = DataLoader(
+        train_dataset, shuffle=True, collate_fn=data_collator, batch_size=config['per_device_train_batch_size']
+    )
+
+    no_decay = ["bias", "LayerNorm.weight"]
+    optimizer_grouped_parameters = [
+        {
+            "params": [p for n, p in model.named_parameters() if not any(nd in n for nd in no_decay)],
+            "weight_decay": 0.0,
+        },
+        {
+            "params": [p for n, p in model.named_parameters() if any(nd in n for nd in no_decay)],
+            "weight_decay": 0.0,
+        },
+    ]
+    optimizer = torch.optim.AdamW(optimizer_grouped_parameters, lr=5e-5)
+
+    # Scheduler and math around the number of training steps.
+    num_update_steps_per_epoch = math.ceil(len(train_dataloader) / config['gradient_accumulation_steps'])
+    max_train_steps = config['num_train_epochs'] * num_update_steps_per_epoch
+
+    lr_scheduler = get_scheduler(
+        name='linear',
+        optimizer=optimizer,
+        num_warmup_steps=0,
+        num_training_steps=max_train_steps * config['gradient_accumulation_steps'],
+    )
+
+    model, optimizer, train_dataloader, lr_scheduler = accelerator.prepare(
+        model, optimizer, train_dataloader, lr_scheduler
+    )
+
+    # We need to recalculate our total training steps as the size of the training dataloader may have changed.
+    num_update_steps_per_epoch = math.ceil(len(train_dataloader) / config['gradient_accumulation_steps'])
+    max_train_steps = config['num_train_epochs'] * num_update_steps_per_epoch
+    # Afterwards we recalculate our number of training epochs
+    num_train_epochs = math.ceil(max_train_steps / num_update_steps_per_epoch)
+
+    # Train!
+    total_batch_size = config['per_device_train_batch_size'] * accelerator.num_processes * config['gradient_accumulation_steps']
+
+    print("***** Running training *****")
+    print(f"  Num examples = {len(train_dataset)}")
+    print(f"  Num Epochs = {num_train_epochs}")
+    print(f"  Instantaneous batch size per device = {config['per_device_train_batch_size']}")
+    print(f"  Total train batch size (w. parallel, distributed & accumulation) = {total_batch_size}")
+    print(f"  Gradient Accumulation steps = {config['gradient_accumulation_steps']}")
+    print(f"  Total optimization steps = {max_train_steps}")
+
+    # Only show the progress bar once on each machine.
+    progress_bar = tqdm(range(max_train_steps), disable=not accelerator.is_local_main_process)
+    completed_steps = 0
+    starting_epoch = 0
+
+    for epoch in range(starting_epoch, num_train_epochs):
+        model.train()
+        for step, batch in enumerate(train_dataloader):
+            with accelerator.accumulate(model):
+                outputs = model(**batch)
+                loss = outputs.loss
+
+                accelerator.backward(loss)
+                optimizer.step()
+                lr_scheduler.step()
+                optimizer.zero_grad()
+
+            # Checks if the accelerator has performed an optimization step behind the scenes
+            if accelerator.sync_gradients:
+                progress_bar.update(1)
+                completed_steps += 1
+
+            if completed_steps >= max_train_steps:
+                break
+    
+    accelerator.wait_for_everyone()
+    unwrapped_model = accelerator.unwrap_model(model)
+    os.makedirs(save_path, exist_ok=True)
+    unwrapped_model.save_pretrained(
+        save_path, is_main_process=accelerator.is_main_process, save_function=accelerator.save
+    )
+    if accelerator.is_main_process:
+        tokenizer.save_pretrained(save_path)
 
 def predict(architecture, model, tokenizer, dataset):
     accelerator = Accelerator()

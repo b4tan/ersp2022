@@ -59,7 +59,8 @@ class Session:
             self.model, self.tokenizer = model.load_model('roberta', BASE_ROBERTA)
         elif architecture == 'impira':
             self.model, self.tokenizer = model.load_model('impira', BASE_IMPIRA)
-        raise Exception('Invalid architecture!')
+        else:
+            raise Exception('Invalid architecture!')
 
 # Global dict
 session_dict = {}
@@ -88,6 +89,7 @@ def login():
         login_user(user)
         new_session_id = sha256((user.username + str(datetime.today())).encode('utf-8')).hexdigest()
         app.logger.debug(f"Logging in {user.username} into session: {new_session_id}")
+        session_dict[new_session_id] = Session(new_session_id)
         # Save session_id to cookies
         session["session_id"] = new_session_id
         return success('User logged in!')
@@ -119,7 +121,6 @@ def load_annotate_page():
 @login_required
 def upload():
     curr_session_id = session["session_id"]
-    session_dict[curr_session_id] = Session(curr_session_id)
     app.logger.debug(f"User {current_user.username} starting annotation with session: {curr_session_id}")
     
     # PDFs needed to get bbox
@@ -207,7 +208,8 @@ def get_CSV():
 def train():
     if request.method == 'GET':
 
-        database.update_docs_and_datetime('dummy_session', 'fake_user', '2023-07-21 01:55:51.812254')
+        #database.update_docs_and_datetime('dummy_session', 'fake_user', '2023-07-21 01:55:51.812254')
+        #database.fakeAnnotations()
 
         train_table = database.get_train_table() 
         model_names = database.get_model_names()
@@ -223,23 +225,27 @@ def train():
     curr_session_id = session["session_id"]
 
     try:
-        # session_dict[curr_session_id].add_model(architecture)
-        # dataset = database.train_dataset(session_ids, architecture)
-        # path_saved = model.train(architecture,
-        #                         session_dict[curr_session_id].model,
-        #                         session_dict[curr_session_id].tokenizer,
-        #                         dataset)
         existing = database.find_model(model_id)
         while existing is not None:
             model_id = increment_model_name(model_id)
             existing = database.find_model(model_id)
+
+        session_dict[curr_session_id].add_model(architecture)
+        dataset = database.train_dataset(session_ids, architecture)
+        path_saved = os.path.join(MODELS_DIR, f'{secure_filename(model_id)}__{int(datetime.now().timestamp())}')
+        model.train(architecture,
+                    session_dict[curr_session_id].model,
+                    session_dict[curr_session_id].tokenizer,
+                    dataset,
+                    path_saved)
         
-        path_saved = 'fake_path'
         saved = database.save_model(model_id, architecture, current_user.username, datetime.today(), path_saved)
         if not saved:
+            app.logger.debug(f"Error while saving trained model")
             raise Exception
         return success('Model training success!')
-    except:
+    except Exception as e:
+        app.logger.debug(f"Error while training: {e}")
         return error('Model training error!')
 
 @app.route('/predict', methods=['GET', 'POST'])

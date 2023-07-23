@@ -256,13 +256,19 @@ def predict_model_choice():
         return render_template('predict.html', models=predict_table)
     
     try:
-        model_id = request.form.get('model_id')
-        model_info = database.find_model(model_id)
         curr_session_id = session['session_id']
-        session_dict[curr_session_id].model, session_dict[curr_session_id].tokenizer = model.load(model_info.architecture, model_info.save_path)
+        data = request.get_json()
+        model_id = data.get('model_id')
+        app.logger.debug(f"model_id for predict: {model_id}")
+        model_info = database.find_model(model_id)
+        app.logger.debug(f"model_info found: {model_info.save_path}")
+        if not os.path.exists(model_info.save_path):
+            raise Exception('Model path was not found - faulty entry in db')
+        session_dict[curr_session_id].model, session_dict[curr_session_id].tokenizer = model.load_model(model_info.architecture, model_info.save_path)
         # Redirect to predict/upload page
         return success('Predict model selection success.')
-    except:
+    except Exception as e:
+        app.logger.debug(f"Model selection error: {e}")
         return error('Predict model selection failed.')
 
 @app.route('/predict/upload', methods=['GET', 'POST'])

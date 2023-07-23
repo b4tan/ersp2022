@@ -63,6 +63,10 @@ def createUser(username, password):
         session.add(user)
         session.commit()
         return True
+    except IntegrityError as e:
+        print("IntegrityError during createUser:", e)
+        session.rollback()
+        return False
     except:
         return False
     

@@ -59,7 +59,7 @@ body {
    right: 0;
    bottom: 0;
    overflow: hidden;
-   opacity: 0.2;
+   opacity: 0.1;
    line-height: 1.0;
 }
 
@@ -67,14 +67,11 @@ body {
   position: absolute;
   white-space: pre;
   cursor: text;
-  font-family: inherit;
-  font-size: inherit;
   font-weight: inherit;
   font-style: inherit;
   font-variant: inherit;
   line-height: inherit;
   transform-origin: 0% 0%;
-  transform: scale(1.0);
   background-color: transparent;
   color: inherit;
   text-shadow: inherit;
@@ -103,4 +100,20 @@ body {
 
 .animate-ring {
   animation: ring-animation 1s infinite;
+}
+
+
+.entryButton:hover {
+  background-color: #1D4ED8; 
+}
+
+.entryButton {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem; 
+  padding-left: 0.5rem;
+  padding-right: 0.5rem; 
+  border-radius: 0.25rem; 
+  font-weight: 700; 
+  color: #ffffff; 
+  background-color: #3B82F6; 
 }

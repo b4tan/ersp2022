@@ -17,6 +17,7 @@ let nextButton = document.getElementById("nextButton");
 let fileName = document.getElementById("fileName");
 let addEntryButton = document.getElementById("addEntryButton");
 let entryContainer = document.getElementById("entryContainer");
+let entryTemplate = document.getElementById("entryTemplate");
 
 window.onload = async function () {
   await renderAnnotatePage();
@@ -118,9 +119,7 @@ function renderPage(pageNumber) {
         viewport: scaledViewport,
       };
 
-      let renderTask = page.render(renderContext);
-
-      renderTask.promise.then(() => {
+      page.render(renderContext).promise.then(() => {
         return page.getTextContent();
       }).then((textContent) => {
 
@@ -206,64 +205,19 @@ function addEntry() {
 
   numEntry++; // Increment numEntry counter
 
-  // Create a new entry div
-  const entryDiv = document.createElement("div");
-  entryDiv.id = "entry-" + numEntry;
-  entryDiv.className = "entry flex flex-row my-4 mx-1 gap-1 self-stretch";
+  const entryDivTemplate = entryTemplate.content.cloneNode(true);
+ 
+  entryContainer.insertBefore(entryDivTemplate, entryContainer.lastElementChild);
 
-  // Create the input field for the question
-  const questionInput = document.createElement("input");
-  questionInput.type = "text";
-  questionInput.id = "questionBox-" + numEntry;
-  questionInput.className =
-    "border border-gray-300 p-2 bg-white placeholder-gray-500 flex-grow";
-  questionInput.placeholder = "Input your question";
+  const entryDiv = entryContainer.lastElementChild.previousElementSibling;
 
-  // Create the answer box
-  const answerBox = document.createElement("div");
-  answerBox.id = "answerBox-" + numEntry;
-  answerBox.className =
-    "border border-gray-300 p-2 bg-white text-gray-500 flex-grow";
-  answerBox.textContent = "Highlight the answer";
-
-  // Create the redo highlight button
-  const redoHighlightButton = document.createElement("button");
-  redoHighlightButton.id = "redoHighlightButton-" + numEntry;
-  redoHighlightButton.className =
-    "redoHighlightButton bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-2 rounded";
-  const redoHighlightIcon = document.createElement("i");
-  redoHighlightIcon.className = "fas fa-pen-to-square";
-  redoHighlightButton.appendChild(redoHighlightIcon);
-
-  // Create the delete entry button
-  const deleteEntryButton = document.createElement("button");
-  deleteEntryButton.id = "deleteEntryButton-" + numEntry;
-  deleteEntryButton.className =
-    "deleteEntryButton bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-2 rounded";
-  const deleteEntryIcon = document.createElement("i");
-  deleteEntryIcon.className = "fas fa-trash";
-  deleteEntryButton.appendChild(deleteEntryIcon);
+  const deleteEntryButton = entryDiv.lastElementChild;
 
   deleteEntryButton.onclick = function () {
     deleteEntry(entryDiv);
   };
 
-  // Append the elements to the entry div
-  entryDiv.appendChild(questionInput);
-  entryDiv.appendChild(answerBox);
-  entryDiv.appendChild(redoHighlightButton);
-  entryDiv.appendChild(deleteEntryButton);
-
-  if (currEntryElement) {
-    unselectEntry(currEntryElement);
-  }
-
-  currEntryElement = entryDiv;
-
-  selectEntry(currEntryElement);
-
-  // Get the entry container div and append the new entry div
-  entryContainer.insertBefore(entryDiv, entryContainer.lastElementChild);
+  selectEntry(entryDiv);
 }
 
 // Function to handle the deletion of an entry
@@ -301,6 +255,10 @@ function checkCurrEntryFilled() {
 
 // Highlighting of selected entryElement
 function selectEntry(entryElement) {
+  if (currEntryElement != null) {
+    unselectEntry(currEntryElement);
+  }
+  currEntryElement = entryElement;
   entryElement.classList.add(
     "ring-4",
     "ring-blue-500",

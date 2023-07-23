@@ -27,6 +27,14 @@ window.onload = async function () {
 
   // Add event listeners to the buttons
   addEntryButton.addEventListener("click", addEntry);
+
+  // Highlight the selected text when clicking on the "Highlight the answer" box
+  pdfContainer.addEventListener("click", function (event) {
+    const target = event.target;
+    if (target && target.classList.contains("selected-answer")) {
+      HighlightSelectedText(target.parentNode);
+    }
+  });
 };
 
 async function renderAnnotatePage() {
@@ -288,6 +296,10 @@ function addEntry() {
     // Highlight selected text and display it in the answer box
     HighlightSelectedText(entryDiv);
   });
+  const answerBox = entryDiv.querySelector(".selected-answer");
+  answerBox.addEventListener("click", function () {
+    HighlightSelectedText(entryDiv);
+  });
 }
 
 function HighlightSelectedText(textLayerDiv) {
@@ -341,8 +353,6 @@ function HighlightSelectedText(textLayerDiv) {
   const answerBox = textLayerDiv.querySelector(".selected-answer");
   answerBox.textContent = selectedText; // Update the answer box content with selected text
 }
-
-
 
 function getSelectedTextFromCoords(rect, pageIndex) {
   const page = window.PDFViewerApplication.pdfViewer.pages[pageIndex];

@@ -29,8 +29,6 @@ window.onload = async function () {
   addEntryButton.addEventListener("click", addEntry);
 };
 
-// ... (previous code)
-
 async function renderAnnotatePage() {
   if (currentIndex === 0) {
     prevButton.style.display = "none";

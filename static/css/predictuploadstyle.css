@@ -82,6 +82,11 @@ body {
     width: 60%;
     height: 87%;
     overflow-y: scroll;
+    box-sizing: border-box;
+    padding: 50px;
+    align-items: start;
+    justify-content: start;
+    gap: 10px;
 }
 
 #upload-panel {
@@ -104,28 +109,82 @@ body {
     background-image: linear-gradient(rgb(0 0 0/80%) 0 0);
 }
 
-#textElements>div {
-    display: flex;
-    align-items: center;
-    margin-bottom: 10px;
-}
-
-#textElements>div>input[type="text"] {
-    margin-right: 10px;
-}
-
 .deleteButton {
-    background-color: #ff0000;
+    background-color: #f54e4e;
     color: white;
     border: none;
-    padding: 5px;
+    padding-right: 10px;
+    padding-left: 10px;
     border-radius: 4px;
+    width: fit-content;
+}
+
+.deleteButton:hover {
+    background-color: #f02b2b;
 }
 
 #addButton {
+    width: 100%;
+    height: 30px;
     background-color: #fff;
-    color: #666;
-    border: 2px dashed #666;
-    padding: 10px;
-    border-radius: 4px;
+    color: #bfbfbf;
+    border: 2px dashed #bfbfbf;
+    border-radius: 5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+#addButton:hover {
+    color: #7ebf69;
+    border: 2px dashed #7ebf69;
+}
+
+#textElements {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+}
+
+#textElements>div {
+    width: 100%;
+    height: 32px;
+    display: flex;
+    flex-direction: row;
+    gap: 10px;
+}
+
+#textElements>div>input[type="text"] {
+    font: 400 14px "Inter", sans-serif;
+    border: 2px solid #e8eaed;
+    border-radius: 5px;
+    width: 100%;
+    padding: 4px;
+}
+
+#textElements>div>input[type="text"]::placeholder {
+    color: #ccc;
+}
+
+@keyframes ring-animation {
+    0% {
+        box-shadow: 0 0 0 0px rgba(59, 130, 246, 0.5);
+    }
+
+    50% {
+        box-shadow: 0 0 0 6px rgba(59, 130, 246, 0.5);
+    }
+
+    100% {
+        box-shadow: 0 0 0 0px rgba(59, 130, 246, 0.5);
+    }
+}
+
+input[type="text"]:focus {
+    animation: ring-animation 1s infinite;
+
 }

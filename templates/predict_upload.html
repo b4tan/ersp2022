@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">a
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/predictuploadstyle.css') }}">
   <link rel="preconnect" href="https://rsms.me/">
   <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
@@ -28,8 +28,15 @@
       </button>
     </div>
     <div class="panel" id="upload-panel">
+      <div class="file-upload">
+        <input type="file" id="fileInput" accept=".zip,.pdf">
+        <label for="fileInput" id="fileNameLabel">
+          <i class="fa-regular fa-cloud-arrow-up"></i>
+          <span id="fileText">Select File</span>
+        </label>
+      </div>
 
-      <button id="train-button" onclick="trainModel()">Train!</button>
+      <button id="upload-button" onclick="console.log('upload')">Upload</button>
     </div>
   </div>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.7.12/dist/sweetalert2.all.min.js"></script>

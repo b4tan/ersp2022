@@ -23,13 +23,13 @@ addButton.addEventListener('click', function () {
 
 
 const fileInput = document.getElementById('fileInput');
-const fileText = document.getElementById('fileText');
+const fileText = document.querySelector('#fileNameLabel span');
 
 fileInput.addEventListener('change', function () {
     const files = fileInput.files;
     if (files.length > 0) {
         fileText.innerText = files[0].name;
     } else {
-        fileText.innerText = 'Select File';
+        fileText.innerText = 'PDF or ZIP';
     }
 });

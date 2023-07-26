@@ -203,6 +203,8 @@ def get_CSV():
                             mimetype='text/csv',
                             download_name='annotations.csv')
 
+train_lock = False
+
 @app.route('/train', methods=['GET', 'POST'])
 @login_required
 def train():
@@ -224,6 +226,10 @@ def train():
     architecture = data.get('architecture')
     curr_session_id = session["session_id"]
 
+    if train_lock:
+        return success("Someone else's model is currently training!")
+
+    train_lock = True
     try:
         existing = database.find_model(model_id)
         while existing is not None:
@@ -243,9 +249,12 @@ def train():
         if not saved:
             app.logger.debug(f"Error while saving trained model")
             raise Exception
+        
+        train_lock = False
         return success('Model training success!')
     except Exception as e:
         app.logger.debug(f"Error while training: {e}")
+        train_lock = False
         return error('Model training error!')
 
 @app.route('/predict', methods=['GET', 'POST'])
@@ -275,7 +284,8 @@ def predict_model_choice():
 @login_required
 def predict_upload():
     # Page to let the user upload some prediction docs and input some questions
-    pass
+    if request.method == 'GET':
+        return render_template('predict_upload.html')
 
 @app.route('/predict/<int:index>', methods=['GET', 'POST'])
 @login_required

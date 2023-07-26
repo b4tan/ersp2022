@@ -204,10 +204,13 @@ def get_CSV():
                             download_name='annotations.csv')
 
 train_lock = False
+print("defining train_lock: ", train_lock, flush=True)
 
 @app.route('/train', methods=['GET', 'POST'])
 @login_required
 def train():
+    global train_lock
+
     if request.method == 'GET':
 
         #database.update_docs_and_datetime('dummy_session', 'fake_user', '2023-07-21 01:55:51.812254')

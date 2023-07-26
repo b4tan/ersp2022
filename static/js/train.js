@@ -22,12 +22,16 @@ checkboxes.forEach(function (checkbox) {
     });
 });
 
+const Modal = Swal.mixin({
+    heightAuto: false
+})
+
 function trainModel() {
     // Validate model selection
     const dropdown = document.getElementById("model-dropdown");
     const modelChoice = dropdown.value;
     if (modelChoice === "") {
-        Swal.fire({ icon: "error", text: "Please choose a model architecture!" });
+        Modal.fire({ icon: "error", text: "Please choose a model architecture!" });
         return;
     }
 
@@ -38,17 +42,17 @@ function trainModel() {
         selectedSessions.push(session_id);
     });
     if (!selectedSessions.length) {
-        Swal.fire({ icon: "error", text: "Please select some annotations!" });
+        Modal.fire({ icon: "error", text: "Please select some annotations!" });
         return;
     }
 
     const modelName = document.getElementById("modelName");
     if (modelName.value === "") {
-        Swal.fire({ icon: "error", text: "Please choose a name for your model!" });
+        Modal.fire({ icon: "error", text: "Please choose a name for your model!" });
         return;
     }
     if (existing_model_ids.includes(modelName.value)) {
-        Swal.fire({ icon: "error", text: "Sorry, that model name is already being used. Please chose another one!" });
+        Modal.fire({ icon: "error", text: "Sorry, that model name is already being used. Please chose another one!" });
         return;
     }
 
@@ -60,7 +64,7 @@ function trainModel() {
 
     console.log(data);
 
-    Swal.fire({
+    Modal.fire({
         title: 'Training',
         text: 'Please wait...',
         allowOutsideClick: false,
@@ -68,7 +72,7 @@ function trainModel() {
         allowEnterKey: false,
         showConfirmButton: false,
     });
-    Swal.showLoading();
+    Modal.showLoading();
 
     fetch('/train', {
         method: 'POST',
@@ -78,11 +82,11 @@ function trainModel() {
         body: JSON.stringify(data)
     })
         .then(response => {
-            Swal.close();
+            Modal.close();
             if (response.ok) {
                 console.log("Training Sucess");
 
-                Swal.fire({
+                Modal.fire({
                     title: "Training success!",
                     text: "You will be redirected in a few seconds.",
                     icon: "success",
@@ -97,7 +101,7 @@ function trainModel() {
             }
             else {
                 console.log("Training Failure");
-                Swal.fire({ icon: "error", title: "Training failure!", text: "Please try again." });
+                Modal.fire({ icon: "error", title: "Training failure!", text: "Please try again." });
             }
         });
 }

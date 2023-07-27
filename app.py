@@ -121,6 +121,7 @@ def load_annotate_page():
 @login_required
 def upload():
     curr_session_id = session["session_id"]
+    session_dict[curr_session_id].pdfs = []
     app.logger.debug(f"User {current_user.username} starting annotation with session: {curr_session_id}")
     
     # PDFs needed to get bbox

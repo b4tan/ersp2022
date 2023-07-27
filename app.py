@@ -194,20 +194,25 @@ def annotate(index):
 @app.route('/annotate/get_all')
 @login_required
 def get_CSV():
-    try:
-        csv_data = database.downloadCSV(session["session_id"])
-        with BytesIO() as outf:
-            w = csv.writer(outf)
-            w.writerows(csv_data)
-            outf.seek(0)
-            return send_file(outf, as_attachment=True, mimetype='text/csv', download_name='annotations.csv')
-    except Exception as e:
-        print("Error generating CSV:", e)  # Replace this with proper logging
-        return "Error generating CSV", 500
+    csv_data = database.downloadCSV(session["session_id"])
+    if not csv_data:
+        return error("There were no annotations!")
+    with BytesIO() as outf:
+        w = csv.writer(outf)
+        w.writerows(csv_data)
+        outf.seek(0)
+        return send_file(outf, as_attachment=True,
+                            mimetype='text/csv',
+                            download_name='annotations.csv')
+
+train_lock = False
+print("defining train_lock: ", train_lock, flush=True)
 
 @app.route('/train', methods=['GET', 'POST'])
 @login_required
 def train():
+    global train_lock
+
     if request.method == 'GET':
 
         #database.update_docs_and_datetime('dummy_session', 'fake_user', '2023-07-21 01:55:51.812254')
@@ -226,6 +231,10 @@ def train():
     architecture = data.get('architecture')
     curr_session_id = session["session_id"]
 
+    if train_lock:
+        return success("Someone else's model is currently training!")
+
+    train_lock = True
     try:
         existing = database.find_model(model_id)
         while existing is not None:
@@ -245,9 +254,12 @@ def train():
         if not saved:
             app.logger.debug(f"Error while saving trained model")
             raise Exception
+        
+        train_lock = False
         return success('Model training success!')
     except Exception as e:
         app.logger.debug(f"Error while training: {e}")
+        train_lock = False
         return error('Model training error!')
 
 @app.route('/predict', methods=['GET', 'POST'])
@@ -277,7 +289,8 @@ def predict_model_choice():
 @login_required
 def predict_upload():
     # Page to let the user upload some prediction docs and input some questions
-    pass
+    if request.method == 'GET':
+        return render_template('predict_upload.html')
 
 @app.route('/predict/<int:index>', methods=['GET', 'POST'])
 @login_required

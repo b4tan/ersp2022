@@ -16,6 +16,10 @@ tableBody.addEventListener('change', () => {
     updateSelectButtonState();
 });
 
+const Modal = Swal.mixin({
+    heightAuto: false
+})
+
 function updateSelectButtonState() {
     if (document.querySelector('input[name="model_id"]:checked')) {
         selectButton.disabled = false;
@@ -28,7 +32,7 @@ function selectModel() {
     const model_id = { model_id: document.querySelector('input[name="model_id"]:checked').value };
     console.log('model_id: ' + model_id.model_id);
 
-    Swal.fire({
+    Modal.fire({
         title: 'Please wait...',
         text: 'Your model is loading.',
         allowOutsideClick: false,
@@ -36,7 +40,7 @@ function selectModel() {
         allowEnterKey: false,
         showConfirmButton: false,
     });
-    Swal.showLoading();
+    Modal.showLoading();
 
     fetch('/predict', {
         method: 'POST',
@@ -46,14 +50,14 @@ function selectModel() {
         body: JSON.stringify(model_id)
     })
         .then(response => {
-            Swal.close();
+            Modal.close();
             if (response.ok) {
                 console.log("Predict model selection success");
                 //window.location.href = '/predict/upload';
             }
             else {
                 console.log("Predict model selection failure");
-                Swal.fire({ icon: "error", title: "Try again!", text: "Sorry, we could not select that model." });
+                Modal.fire({ icon: "error", title: "Try again!", text: "Sorry, we could not select that model." });
             }
         });
 }

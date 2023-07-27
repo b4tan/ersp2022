@@ -78,8 +78,8 @@ body {
 }
 
 .textLayer > span::selection {
-  background-color: yellow; /* Set the desired highlight color */
-  color: black; /* Set the desired text color */
+  background-color: yellow;
+  color: black;
 }
 
 .hidden {

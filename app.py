@@ -194,14 +194,16 @@ def annotate(index):
 @app.route('/annotate/get_all')
 @login_required
 def get_CSV():
-    csv_data = database.downloadCSV(session["session_id"])
-    with BytesIO() as outf:
-        w = csv.writer(outf)
-        w.writerows(csv_data)
-        outf.seek(0)
-        return send_file(outf, as_attachment=True,
-                            mimetype='text/csv',
-                            download_name='annotations.csv')
+    try:
+        csv_data = database.downloadCSV(session["session_id"])
+        with BytesIO() as outf:
+            w = csv.writer(outf)
+            w.writerows(csv_data)
+            outf.seek(0)
+            return send_file(outf, as_attachment=True, mimetype='text/csv', download_name='annotations.csv')
+    except Exception as e:
+        print("Error generating CSV:", e)  # Replace this with proper logging
+        return "Error generating CSV", 500
 
 @app.route('/train', methods=['GET', 'POST'])
 @login_required

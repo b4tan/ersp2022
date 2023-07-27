@@ -97,44 +97,6 @@ def train(architecture, model, tokenizer, dataset, save_path):
     pad_on_right = tokenizer.padding_side == "right"
     max_seq_length = min(config['max_seq_length'], tokenizer.model_max_length)
 
-    # LAYOUTLMEDITS
-    def get_word_index_from_char_index(text, char_index):
-        char_intervals = [(m.start(), m.end()-1) for m in re.finditer(r'\S+', text)]
-        for index, interval in enumerate(char_intervals):
-            if interval[0] <= char_index <= interval[1]:
-                return index
-        return None
-
-    def get_bbox_from_char_index(text, char_index, word_info):
-        word_index = get_word_index_from_char_index(text, char_index)
-        if word_index != None:
-            if len(word_info) < word_index:
-                return (0,0,0,0)
-            else:
-                return word_info[word_index][:4]
-        else:
-            # Find the nearest bbox
-            offset = 1
-            nearest = None
-            while nearest == None:
-                nearest = get_word_index_from_char_index(text, char_index + offset)
-                if nearest != None:
-                    break
-                nearest = get_word_index_from_char_index(text, char_index - offset)
-                offset += 1
-            if len(word_info) >= nearest:
-                return word_info[nearest][:4]
-            else:
-                return (0,0,0,0)
-
-    def normalize_bbox(bbox, width, height):
-        return [
-            int(1000 * (bbox[0] / width)),
-            int(1000 * (bbox[1] / height)),
-            int(1000 * (bbox[2] / width)),
-            int(1000 * (bbox[3] / height))
-        ]
-
     def prepare_train_features(examples):
         examples[question_column_name] = [q.lstrip() for q in examples[question_column_name]]
         tokenized_examples = tokenizer(

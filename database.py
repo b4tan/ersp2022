@@ -143,6 +143,34 @@ def train_dataset(session_ids, architecture):
     dataset = Dataset.from_list(dataset)
     return dataset
 
+def predict_dataset(architecture, filename, questions, context, bbox=None, ps=None):
+    # filename = str
+    # questions = [str, str, str]
+    # context = str
+
+    if architecture == 'roberta':
+        dataset = [{
+            'id': f'{filename}__{i}',
+            'title': filename,
+            'question': ques,
+            'context': context,
+            } for i, ques in enumerate(questions)]
+    elif architecture == 'impira':
+        if bbox is None or ps is None:
+            raise Exception("Bbox info or page_size was undefined in predict_dataset!")
+        dataset = [{
+            'id': f'{filename}__{i}',
+            'title': filename,
+            'question': ques,
+            'context': context,
+            'bbox': bbox,
+            'page_size': ps,
+            } for i, ques in enumerate(questions)]
+    
+    dataset = Dataset.from_list(dataset)
+    return dataset
+
+
 def save_model(model_id, architecture, username, datetime, save_path):
     try:
         model = Model(model_id=model_id,

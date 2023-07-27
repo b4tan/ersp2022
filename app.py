@@ -13,6 +13,7 @@ import os
 import database
 import model
 import re
+from bbox import get_answer_bbox, highlight
 
 app = Flask(__name__)
 app.logger.setLevel(logging.DEBUG)
@@ -37,12 +38,13 @@ BASE_ROBERTA = 'deepset/roberta-base-squad2'
 BASE_IMPIRA = 'impira/layoutlm-document-qa'
 
 class PDF:
-    def __init__(self, fn, byt, con, bbx, ps):
+    def __init__(self, fn, byt, con, bbx, ps, answers=None):
         self.filename = fn
         self.bytes = byt
         self.context = con
         self.bbox = bbx
         self.page_size = ps
+        self.answers = answers
 
 class Session:
     def __init__(self, session_id):
@@ -50,6 +52,7 @@ class Session:
         self.pdfs = []
         self.model = None
         self.tokenizer = None
+        self.architecture = None
     def add_pdf(self, pdf):
         self.pdfs.append(pdf)
     def len_pdfs(self):
@@ -281,6 +284,7 @@ def predict_model_choice():
         app.logger.debug(f"model_info found: {model_info.save_path}")
         if not os.path.exists(model_info.save_path):
             raise Exception('Model path was not found - faulty entry in db')
+        session_dict[curr_session_id].architecture = model_info.architecture
         session_dict[curr_session_id].model, session_dict[curr_session_id].tokenizer = model.load_model(model_info.architecture, model_info.save_path)
         # Redirect to predict/upload page
         return success('Predict model selection success.')
@@ -294,11 +298,59 @@ def predict_upload():
     # Page to let the user upload some prediction docs and input some questions
     if request.method == 'GET':
         return render_template('predict_upload.html')
+    
+    curr_session_id = session["session_id"]
+    session_dict[curr_session_id].pdfs = []
+
+    # PDFs needed for prediction
+    file = request.files['pdfs']
+    filename = secure_filename(file.filename)
+    
+    questions = request.get("questions") # THIS MAY CHANGE DEPENDING ON FRONTEND JS
+    # questions = [str, str, str]
+
+    architecture = session_dict[curr_session_id].architecture
+
+    # Saves one or more PDFs to global dict
+    bad_pdf_msg = ""
+    if filename.endswith('.pdf'):
+        file_bytes = file.read()
+        file.close()
+        cont, bb, ps = context_bbox_ps(file_bytes)
+        
+        if len(cont) == 0:
+            return error('Cannot read that PDF!')
+        
+        predictions = {}
+        predictions[filename] = {}
+        
+        dataset = database.predict_dataset(architecture, filename, questions, cont, bb, ps)
+        nbest = model.predict(architecture, session_dict[curr_session_id].model, session_dict[curr_session_id].tokenizer, dataset)
+
+        for row in dataset:
+            file_n = row['title']
+            for question in questions:
+                predictions[file_n][question] = get_answer_bbox(
+                    nbest[row['id']], row['context'], row['bbox']
+                )
+
+        highlighted_doc, answer_locations = highlight(file_bytes, session_dict[curr_session_id])
+        session_dict[curr_session_id].add_pdf(PDF(filename, highlighted_doc, None, None, None, answer_locations))
+        return success(f'{bad_pdf_msg}')
+    
+    elif filename.endswith('.zip'):
+        pass
+    
+    return error('Incorrect file type!')
 
 @app.route('/predict/<int:index>', methods=['GET', 'POST'])
 @login_required
 def predict_render(index):
-    # Show each highlighted document to the user
+    curr_session_id = session["session_id"]
+    # Retreive the the highlighted document located
+    # at the index of session_dict
+    # Will need to return a JSON object of filename,
+    # pdf bytes, and answer locations to be processed by frontend
     pass
 
 # Helper functions

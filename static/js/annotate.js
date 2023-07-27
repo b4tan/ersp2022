@@ -11,6 +11,22 @@ let pdfQuestions = null;
 let numEntry = 0;
 let currEntryElement = null;
 
+document.getElementById("downloadButton").addEventListener("click", function() {
+  fetch("/annotate/get_all", { method: "GET" })
+    .then(response => response.blob())
+    .then(blob => {
+      const url = URL.createObjectURL(blob);
+      const downloadLink = document.createElement("a");
+      downloadLink.href = url;
+      downloadLink.download = "annotations.csv";
+      downloadLink.click();
+      URL.revokeObjectURL(url);
+    })
+    .catch(error => {
+      console.error("Error downloading CSV:", error);
+    });
+});
+
 let pdfContainer = document.getElementById("pdfContainer");
 let prevButton = document.getElementById("prevButton");
 let nextButton = document.getElementById("nextButton");
@@ -25,8 +41,15 @@ window.onload = async function () {
   prevButton.addEventListener("click", prevPDF);
   nextButton.addEventListener("click", nextPDF);
 
-  // Add event listeners to the buttons
   addEntryButton.addEventListener("click", addEntry);
+
+  pdfContainer.addEventListener("mouseup", function () {
+    if (currEntryElement) {
+      const selectedText = window.getSelection().toString();
+      const answerBox = currEntryElement.querySelector(".selected-answer");
+      answerBox.textContent = selectedText;
+    }
+  });
 };
 
 async function renderAnnotatePage() {
@@ -276,3 +299,4 @@ function unselectEntry(entryElement) {
     "rounded-lg"
   );
 }
+

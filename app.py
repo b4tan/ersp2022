@@ -1,6 +1,6 @@
 from flask import Flask, request, render_template, send_file, jsonify, redirect, url_for, session
 from flask_login import LoginManager, login_user, login_required, current_user
-from io import BytesIO
+from io import BytesIO, StringIO
 from base64 import b64encode
 from hashlib import sha256
 from werkzeug.utils import secure_filename
@@ -195,16 +195,18 @@ def annotate(index):
 @app.route('/annotate/get_all')
 @login_required
 def get_CSV():
+    #database.fakeAnnotations()
+    #csv_data = database.downloadCSV("dummy_session")
+
     csv_data = database.downloadCSV(session["session_id"])
-    if not csv_data:
+    if len(csv_data) <= 1:
         return error("There were no annotations!")
-    with BytesIO() as outf:
+    with StringIO() as outf:
         w = csv.writer(outf)
         w.writerows(csv_data)
         outf.seek(0)
-        return send_file(outf, as_attachment=True,
-                            mimetype='text/csv',
-                            download_name='annotations.csv')
+        binary = BytesIO(outf.getvalue().encode('utf-8'))
+        return send_file(binary, as_attachment=True, mimetype='text/csv', download_name='annotations.csv')
 
 train_lock = False
 print("defining train_lock: ", train_lock, flush=True)

@@ -13,13 +13,19 @@ services:
     networks:
       - backend
     depends_on:
-      - mysql-db
+      mysql-db:
+        condition: service_healthy
   
   mysql-db:
     image: mysql
     environment:
       MYSQL_ROOT_PASSWORD: root
       MYSQL_DATABASE: ersp
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "mysql-db", "-P", "3306", "-u", "root", "-proot"]
+      interval: 5s
+      timeout: 2s
+      retries: 5
     command: --default-authentication-plugin=mysql_native_password
     ports:
       - "3306:3306"

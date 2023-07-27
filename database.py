@@ -105,7 +105,10 @@ def saveAnnotations(session_id, con, que, ans, bbx, ps, pdf_h):
 
 def downloadCSV(session_id):
     data = session.query(Annotation).filter_by(session_id=session_id).all()
-    return [[item.context, item.question, item.answer, item.bbox, item.page_size] for item in data]
+    csv = [["context", "question", "answers", "bbox", "page_size"]]
+    for item in data:
+        csv.append([item.context, item.question, item.answer, item.bbox, item.page_size])
+    return csv
 
 def findPdfHash(hash):
     annots = session.query(Annotation).filter_by(pdf_hash=hash).all()

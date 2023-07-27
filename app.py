@@ -195,6 +195,8 @@ def annotate(index):
 @login_required
 def get_CSV():
     csv_data = database.downloadCSV(session["session_id"])
+    if not csv_data:
+        return error("There were no annotations!")
     with BytesIO() as outf:
         w = csv.writer(outf)
         w.writerows(csv_data)

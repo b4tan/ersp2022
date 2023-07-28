@@ -320,7 +320,10 @@ def predict(architecture, model, tokenizer, dataset):
                         example_bbox.append([0, 0, 0, 0])
                     else:
                         token_bbox = list(get_bbox_from_char_index(context, token[0], bboxes))
+                        print("bbox:", token_bbox)
+                        print("ps:", page_size, type(page_size))
                         token_bbox = normalize_bbox(token_bbox, page_size[0], page_size[1])
+                        print("normalize:", token_bbox)
                         example_bbox.append(token_bbox)
                 tokenized_examples["bbox"].append(example_bbox)
         return tokenized_examples

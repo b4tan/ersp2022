@@ -3,6 +3,7 @@ from flask_login import LoginManager, login_user, login_required, current_user
 from io import BytesIO, StringIO
 from base64 import b64encode
 from hashlib import sha256
+from ast import literal_eval
 from werkzeug.utils import secure_filename
 from datetime import datetime
 import logging
@@ -13,6 +14,7 @@ import os
 import database
 import model
 import re
+import json
 from bbox import get_answer_bbox, highlight
 
 app = Flask(__name__)
@@ -100,7 +102,7 @@ def login():
     # Create Account
     if request.form.get('type') == 'register':
         created = database.createUser(request.form.get('username'), request.form.get('password'))
-        if success:
+        if created:
             return success('User logged in!')
         return error('User could not be logged in!')
 
@@ -238,7 +240,7 @@ def train():
     curr_session_id = session["session_id"]
 
     if train_lock:
-        return success("Someone else's model is currently training!")
+        return error("Someone else's model is currently training!")
 
     train_lock = True
     try:
@@ -306,7 +308,7 @@ def predict_upload():
     file = request.files['pdfs']
     filename = secure_filename(file.filename)
     
-    questions = request.get("questions") # THIS MAY CHANGE DEPENDING ON FRONTEND JS
+    questions = json.loads(request.form['questions'])
     # questions = [str, str, str]
 
     architecture = session_dict[curr_session_id].architecture
@@ -324,17 +326,21 @@ def predict_upload():
         predictions = {}
         predictions[filename] = {}
         
-        dataset = database.predict_dataset(architecture, filename, questions, cont, bb, ps)
+        dataset = database.predict_dataset(filename, questions, cont, bb, ps)
         nbest = model.predict(architecture, session_dict[curr_session_id].model, session_dict[curr_session_id].tokenizer, dataset)
+
+        print(json.dumps(nbest, indent=4))
 
         for row in dataset:
             file_n = row['title']
             for question in questions:
                 predictions[file_n][question] = get_answer_bbox(
-                    nbest[row['id']], row['context'], row['bbox']
+                    nbest[row['id']], row['context'], literal_eval(row['bbox'])
                 )
 
-        highlighted_doc, answer_locations = highlight(file_bytes, session_dict[curr_session_id])
+        print("PREDS:", predictions, flush=True)
+
+        highlighted_doc, answer_locations = highlight(file_bytes, predictions[filename])
         session_dict[curr_session_id].add_pdf(PDF(filename, highlighted_doc, None, None, None, answer_locations))
         return success(f'{bad_pdf_msg}')
     

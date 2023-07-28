@@ -118,7 +118,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
             else {
                 console.log("Account not created");
-                setFormMessage(loginForm, "error", "That account could not be created, try again!");
+                setFormMessage(createAccountForm, "error", "That account could not be created, try again!");
             }
         });
     });

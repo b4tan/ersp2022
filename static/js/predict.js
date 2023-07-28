@@ -53,7 +53,7 @@ function selectModel() {
             Modal.close();
             if (response.ok) {
                 console.log("Predict model selection success");
-                //window.location.href = '/predict/upload';
+                window.location.href = '/predict/upload';
             }
             else {
                 console.log("Predict model selection failure");

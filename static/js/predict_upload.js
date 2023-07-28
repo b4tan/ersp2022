@@ -33,3 +33,51 @@ fileInput.addEventListener('change', function () {
         fileText.innerText = 'PDF or ZIP';
     }
 });
+
+const Modal = Swal.mixin({
+    heightAuto: false
+})
+
+function upload_questions_and_pdf() {
+    const textInputs = textElementsDiv.querySelectorAll('input[type="text"]');
+
+    const pdfs = fileInput.files[0];
+    const questions = Array.from(textInputs).map(input => input.value);
+
+    if (!pdfs || questions.some(value => value === '')) {
+        Modal.fire({ icon: "error", title: "Incomplete input!", text: "Please fill out all the question boxes and select a file." });
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append('pdfs', pdfs);
+    formData.append('questions', JSON.stringify(questions));
+
+    Modal.fire({
+        title: 'Please wait...',
+        text: 'Your model is working.',
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        allowEnterKey: false,
+        showConfirmButton: false,
+    });
+    Modal.showLoading();
+
+    for (var pair of formData.entries()) {
+        console.log(pair[0]+ ', ' + pair[1]); 
+    }
+
+    fetch('/predict/upload', {
+        method: 'POST',
+        body: formData
+    })
+        .then(response => {
+            Modal.close();
+            if (response.ok) {
+                console.log(response);
+            }
+            else {
+                console.log(response);
+            }
+        });
+}

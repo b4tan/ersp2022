@@ -1,9 +1,19 @@
-from flask import Flask, request, render_template, send_file, jsonify, redirect, url_for, session
+from flask import (
+    Flask,
+    request,
+    render_template,
+    send_file,
+    jsonify,
+    redirect,
+    url_for,
+    session,
+)
 from flask_login import LoginManager, login_user, login_required, current_user
 from io import BytesIO, StringIO
 from base64 import b64encode
 from hashlib import sha256
 from ast import literal_eval
+from datasets import Dataset, concatenate_datasets
 from werkzeug.utils import secure_filename
 from datetime import datetime
 import logging
@@ -19,25 +29,29 @@ from bbox import get_answer_bbox, highlight
 
 app = Flask(__name__)
 app.logger.setLevel(logging.DEBUG)
-app.config['SECRET_KEY'] = os.urandom(12).hex()
+app.config["SECRET_KEY"] = os.urandom(12).hex()
 
 login_manager = LoginManager()
 login_manager.init_app(app)
+
 
 @login_manager.user_loader
 def load_user(user_id):
     return database.findUser(user_id)
 
+
 @login_manager.unauthorized_handler
 def unauthorized():
-    return redirect(url_for('login'))
+    return redirect(url_for("login"))
+
 
 # Models will be stored in instance foler
-MODELS_DIR = os.path.join(app.instance_path, 'models')
+MODELS_DIR = os.path.join(app.instance_path, "models")
 if not os.path.exists(MODELS_DIR):
     os.makedirs(MODELS_DIR)
-BASE_ROBERTA = 'deepset/roberta-base-squad2'
-BASE_IMPIRA = 'impira/layoutlm-document-qa'
+BASE_ROBERTA = "deepset/roberta-base-squad2"
+BASE_IMPIRA = "impira/layoutlm-document-qa"
+
 
 class PDF:
     def __init__(self, fn, byt, con, bbx, ps, answers=None):
@@ -48,6 +62,7 @@ class PDF:
         self.page_size = ps
         self.answers = answers
 
+
 class Session:
     def __init__(self, session_id):
         self.session_id = session_id
@@ -55,130 +70,149 @@ class Session:
         self.model = None
         self.tokenizer = None
         self.architecture = None
+
     def add_pdf(self, pdf):
         self.pdfs.append(pdf)
+
     def len_pdfs(self):
         return len(self.pdfs)
+
     def add_model(self, architecture):
-        if architecture == 'roberta':
-            self.model, self.tokenizer = model.load_model('roberta', BASE_ROBERTA)
-        elif architecture == 'impira':
-            self.model, self.tokenizer = model.load_model('impira', BASE_IMPIRA)
+        if architecture == "roberta":
+            self.model, self.tokenizer = model.load_model("roberta", BASE_ROBERTA)
+        elif architecture == "impira":
+            self.model, self.tokenizer = model.load_model("impira", BASE_IMPIRA)
         else:
-            raise Exception('Invalid architecture!')
+            raise Exception("Invalid architecture!")
+
 
 # Global dict
 session_dict = {}
 
+
 @app.after_request
 def disable_caching(response):
-    response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
-    response.headers['Pragma'] = 'no-cache'
-    response.headers['Expires'] = '0'
+    response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
     return response
 
-@app.route('/login', methods=['GET', 'POST'])
+
+@app.route("/login", methods=["GET", "POST"])
 def login():
     # Render Page
-    if request.method == 'GET':
-        return render_template('login.html')
-    
+    if request.method == "GET":
+        return render_template("login.html")
+
     # Login User
-    if request.form.get('type') == 'login':
-        user = database.findUser(request.form.get('username'))
+    if request.form.get("type") == "login":
+        user = database.findUser(request.form.get("username"))
         print(f"USER {user}", flush=True)
         if user is None:
-            return error('User could not be logged in!')
-        if user.password != request.form.get('password'):
-            return error('User could not be logged in!')
+            return error("User could not be logged in!")
+        if user.password != request.form.get("password"):
+            return error("User could not be logged in!")
         login_user(user)
-        new_session_id = sha256((user.username + str(datetime.today())).encode('utf-8')).hexdigest()
+        new_session_id = sha256(
+            (user.username + str(datetime.today())).encode("utf-8")
+        ).hexdigest()
         app.logger.debug(f"Logging in {user.username} into session: {new_session_id}")
         session_dict[new_session_id] = Session(new_session_id)
         # Save session_id to cookies
         session["session_id"] = new_session_id
-        return success('User logged in!')
+        return success("User logged in!")
 
     # Create Account
-    if request.form.get('type') == 'register':
-        created = database.createUser(request.form.get('username'), request.form.get('password'))
+    if request.form.get("type") == "register":
+        created = database.createUser(
+            request.form.get("username"), request.form.get("password")
+        )
         if created:
-            return success('User logged in!')
-        return error('User could not be logged in!')
+            return success("User logged in!")
+        return error("User could not be logged in!")
 
-@app.route('/')
+
+@app.route("/")
 @login_required
 def index():
     app.logger.info(f"User {current_user.username} at homepage")
-    return render_template('home.html')
+    return render_template("home.html")
 
-@app.route('/upload_page')
+
+@app.route("/upload_page")
 @login_required
 def load_upload_page():
-    return render_template('annotate/upload_page.html')
+    return render_template("annotate/upload_page.html")
 
-@app.route('/annotate_page')
+
+@app.route("/annotate_page")
 @login_required
 def load_annotate_page():
-    return render_template('annotate/annotate_page.html')
+    return render_template("annotate/annotate_page.html")
 
-@app.route('/upload', methods=['POST'])
+
+@app.route("/upload", methods=["POST"])
 @login_required
 def upload():
     curr_session_id = session["session_id"]
     session_dict[curr_session_id].pdfs = []
-    app.logger.debug(f"User {current_user.username} starting annotation with session: {curr_session_id}")
-    
+    app.logger.debug(
+        f"User {current_user.username} starting annotation with session: {curr_session_id}"
+    )
+
     # PDFs needed to get bbox
-    file = request.files['pdfs']
+    file = request.files["pdfs"]
     filename = secure_filename(file.filename)
 
     # Saves one or more PDFs to global dict
     bad_pdf_msg = ""
-    if filename.endswith('.pdf'):
+    if filename.endswith(".pdf"):
         file_bytes = file.read()
         file.close()
         cont, bb, ps = context_bbox_ps(file_bytes)
-        
+
         if len(cont) == 0:
-            return error('Cannot read that PDF!')
- 
+            return error("Cannot read that PDF!")
+
         session_dict[curr_session_id].add_pdf(PDF(filename, file_bytes, cont, bb, ps))
-        return success(f'{bad_pdf_msg}')
-    
-    elif filename.endswith('.zip'):
-        with ZipFile(file, 'r') as input_zip:
-            for subfile in [x for x in input_zip.namelist() if '__MACOSX/' not in x]:
-                if subfile.endswith('.pdf'):
+        return success(f"{bad_pdf_msg}")
+
+    elif filename.endswith(".zip"):
+        with ZipFile(file, "r") as input_zip:
+            for subfile in [x for x in input_zip.namelist() if "__MACOSX/" not in x]:
+                if subfile.endswith(".pdf"):
                     with input_zip.open(subfile) as curr_pdf:
                         file_bytes = curr_pdf.read()
                         cont, bb, ps = context_bbox_ps(file_bytes)
                         if len(cont) == 0:
-                            bad_pdf_msg += f'{secure_filename(subfile)}'
+                            bad_pdf_msg += f"{secure_filename(subfile)}"
                         else:
-                            session_dict[curr_session_id].add_pdf(PDF(secure_filename(subfile), file_bytes, cont, bb, ps))
+                            session_dict[curr_session_id].add_pdf(
+                                PDF(secure_filename(subfile), file_bytes, cont, bb, ps)
+                            )
                 else:
-                    bad_pdf_msg += f'{subfile}'
+                    bad_pdf_msg += f"{subfile}"
         # Whole ZIP broken
         if not session_dict[curr_session_id].len_pdfs():
-            return error('Cannot read any files in ZIP!')
-        return success(f'{bad_pdf_msg}')
-    
-    return error('Incorrect file type!')
+            return error("Cannot read any files in ZIP!")
+        return success(f"{bad_pdf_msg}")
 
-@app.route('/annotate/<int:index>', methods=['GET', 'POST'])
+    return error("Incorrect file type!")
+
+
+@app.route("/annotate/<int:index>", methods=["GET", "POST"])
 @login_required
 def annotate(index):
-    if request.method == 'GET':
+    if request.method == "GET":
         if 0 <= index < session_dict[session["session_id"]].len_pdfs():
             pdf = session_dict[session["session_id"]].pdfs[index]
-            hash = sha256(pdf.bytes + pdf.filename.encode('utf-8')).hexdigest()
+            hash = sha256(pdf.bytes + pdf.filename.encode("utf-8")).hexdigest()
             response = database.findPdfHash(hash)
-            response['filename'] = pdf.filename
-            response['pdf_bytes'] = b64encode(pdf.bytes).decode('utf-8')
+            response["filename"] = pdf.filename
+            response["pdf_bytes"] = b64encode(pdf.bytes).decode("utf-8")
             return jsonify(response), 200
         return error("PDF doesn't exist!")
-    
+
     # POST
     curr_session_id = session["session_id"]
 
@@ -190,18 +224,24 @@ def annotate(index):
         ans=None,
         bbx=session_dict[curr_session_id].pdfs[index].bbox,
         ps=session_dict[curr_session_id].pdfs[index].page_size,
-        pdf_h=sha256(session_dict[curr_session_id].pdfs[index].bytes + session_dict[curr_session_id].pdfs[index].filename.encode('utf-8')).hexdigest()
+        pdf_h=sha256(
+            session_dict[curr_session_id].pdfs[index].bytes
+            + session_dict[curr_session_id].pdfs[index].filename.encode("utf-8")
+        ).hexdigest(),
     )
     if saved:
-        database.update_docs_and_datetime(curr_session_id, current_user.username, datetime.today())
-        return success('Annotations saved!')
-    return error('Annotation saving failed!')
+        database.update_docs_and_datetime(
+            curr_session_id, current_user.username, datetime.today()
+        )
+        return success("Annotations saved!")
+    return error("Annotation saving failed!")
 
-@app.route('/annotate/get_all')
+
+@app.route("/annotate/get_all")
 @login_required
 def get_CSV():
-    #database.fakeAnnotations()
-    #csv_data = database.downloadCSV("dummy_session")
+    # database.fakeAnnotations()
+    # csv_data = database.downloadCSV("dummy_session")
 
     csv_data = database.downloadCSV(session["session_id"])
     if len(csv_data) <= 1:
@@ -210,33 +250,39 @@ def get_CSV():
         w = csv.writer(outf)
         w.writerows(csv_data)
         outf.seek(0)
-        binary = BytesIO(outf.getvalue().encode('utf-8'))
-        return send_file(binary, as_attachment=True, mimetype='text/csv', download_name='annotations.csv')
+        binary = BytesIO(outf.getvalue().encode("utf-8"))
+        return send_file(
+            binary,
+            as_attachment=True,
+            mimetype="text/csv",
+            download_name="annotations.csv",
+        )
+
 
 train_lock = False
 print("defining train_lock: ", train_lock, flush=True)
 
-@app.route('/train', methods=['GET', 'POST'])
+
+@app.route("/train", methods=["GET", "POST"])
 @login_required
 def train():
     global train_lock
 
-    if request.method == 'GET':
+    if request.method == "GET":
+        # database.update_docs_and_datetime('dummy_session', 'fake_user', '2023-07-21 01:55:51.812254')
+        # database.fakeAnnotations()
 
-        #database.update_docs_and_datetime('dummy_session', 'fake_user', '2023-07-21 01:55:51.812254')
-        #database.fakeAnnotations()
-
-        train_table = database.get_train_table() 
+        train_table = database.get_train_table()
         model_names = database.get_model_names()
 
         # Using Jinja2 templating to fill in table
-        return render_template('train.html', table=train_table, models=model_names)
-    
+        return render_template("train.html", table=train_table, models=model_names)
+
     # Input: List of session_ids and architecture to do training
     data = request.get_json()
-    session_ids = data.get('session_ids')
-    model_id = data.get('model_id')
-    architecture = data.get('architecture')
+    session_ids = data.get("session_ids")
+    model_id = data.get("model_id")
+    architecture = data.get("architecture")
     curr_session_id = session["session_id"]
 
     if train_lock:
@@ -251,105 +297,174 @@ def train():
 
         session_dict[curr_session_id].add_model(architecture)
         dataset = database.train_dataset(session_ids, architecture)
-        path_saved = os.path.join(MODELS_DIR, f'{secure_filename(model_id)}__{int(datetime.now().timestamp())}')
-        model.train(architecture,
-                    session_dict[curr_session_id].model,
-                    session_dict[curr_session_id].tokenizer,
-                    dataset,
-                    path_saved)
-        
-        saved = database.save_model(model_id, architecture, current_user.username, datetime.today(), path_saved)
+        path_saved = os.path.join(
+            MODELS_DIR,
+            f"{secure_filename(model_id)}__{int(datetime.now().timestamp())}",
+        )
+        model.train(
+            architecture,
+            session_dict[curr_session_id].model,
+            session_dict[curr_session_id].tokenizer,
+            dataset,
+            path_saved,
+        )
+
+        saved = database.save_model(
+            model_id, architecture, current_user.username, datetime.today(), path_saved
+        )
         if not saved:
             app.logger.debug(f"Error while saving trained model")
             raise Exception
-        
+
         train_lock = False
-        return success('Model training success!')
+        return success("Model training success!")
     except Exception as e:
         app.logger.debug(f"Error while training: {e}")
         train_lock = False
-        return error('Model training error!')
+        return error("Model training error!")
 
-@app.route('/predict', methods=['GET', 'POST'])
+
+@app.route("/predict", methods=["GET", "POST"])
 @login_required
 def predict_model_choice():
-    if request.method == 'GET':
+    if request.method == "GET":
         predict_table = database.get_predict_table()
-        return render_template('predict.html', models=predict_table)
-    
+        return render_template("predict.html", models=predict_table)
+
     try:
-        curr_session_id = session['session_id']
+        curr_session_id = session["session_id"]
         data = request.get_json()
-        model_id = data.get('model_id')
+        model_id = data.get("model_id")
         app.logger.debug(f"model_id for predict: {model_id}")
         model_info = database.find_model(model_id)
         app.logger.debug(f"model_info found: {model_info.save_path}")
         if not os.path.exists(model_info.save_path):
-            raise Exception('Model path was not found - faulty entry in db')
+            raise Exception("Model path was not found - faulty entry in db")
         session_dict[curr_session_id].architecture = model_info.architecture
-        session_dict[curr_session_id].model, session_dict[curr_session_id].tokenizer = model.load_model(model_info.architecture, model_info.save_path)
+        (
+            session_dict[curr_session_id].model,
+            session_dict[curr_session_id].tokenizer,
+        ) = model.load_model(model_info.architecture, model_info.save_path)
         # Redirect to predict/upload page
-        return success('Predict model selection success.')
+        return success("Predict model selection success.")
     except Exception as e:
         app.logger.debug(f"Model selection error: {e}")
-        return error('Predict model selection failed.')
+        return error("Predict model selection failed.")
 
-@app.route('/predict/upload', methods=['GET', 'POST'])
+
+@app.route("/predict/upload", methods=["GET", "POST"])
 @login_required
 def predict_upload():
     # Page to let the user upload some prediction docs and input some questions
-    if request.method == 'GET':
-        return render_template('predict_upload.html')
-    
+    if request.method == "GET":
+        architecture = session_dict[session["session_id"]].architecture
+        if architecture is None:
+            return redirect(url_for("predict_model_choice")), 301
+
+        return render_template("predict_upload.html")
+
     curr_session_id = session["session_id"]
     session_dict[curr_session_id].pdfs = []
 
     # PDFs needed for prediction
-    file = request.files['pdfs']
+    file = request.files["pdfs"]
     filename = secure_filename(file.filename)
-    
-    questions = json.loads(request.form['questions'])
+
+    questions = json.loads(request.form["questions"])
     # questions = [str, str, str]
 
     architecture = session_dict[curr_session_id].architecture
+    if architecture is None:
+        return error("You have not selected a model!")
 
     # Saves one or more PDFs to global dict
     bad_pdf_msg = ""
-    if filename.endswith('.pdf'):
+    if filename.endswith(".pdf"):
         file_bytes = file.read()
         file.close()
         cont, bb, ps = context_bbox_ps(file_bytes)
-        
         if len(cont) == 0:
-            return error('Cannot read that PDF!')
-        
+            return error("Cannot read that PDF!")
         predictions = {}
-        predictions[filename] = {}
-        
         dataset = database.predict_dataset(filename, questions, cont, bb, ps)
-        nbest = model.predict(architecture, session_dict[curr_session_id].model, session_dict[curr_session_id].tokenizer, dataset)
-
-        print(json.dumps(nbest, indent=4))
-
+        nbest = model.predict(
+            architecture,
+            session_dict[curr_session_id].model,
+            session_dict[curr_session_id].tokenizer,
+            dataset,
+        )
         for row in dataset:
-            file_n = row['title']
-            for question in questions:
-                predictions[file_n][question] = get_answer_bbox(
-                    nbest[row['id']], row['context'], literal_eval(row['bbox'])
+            predictions[row["question"]] = get_answer_bbox(
+                nbest[row["id"]], row["context"], literal_eval(row["bbox"])
+            )
+        highlighted_doc, answer_locations = highlight(file_bytes, predictions)
+        print("ANS", json.dumps(answer_locations, indent=2), flush=True)
+        session_dict[curr_session_id].add_pdf(
+            PDF(filename, highlighted_doc, None, None, None, answer_locations)
+        )
+        return success(f"{bad_pdf_msg}")
+
+    elif filename.endswith(".zip"):
+        predictions = {}
+        bytes_list = {}
+        dataset = Dataset.from_dict(
+            {
+                "id": [],
+                "title": [],
+                "question": [],
+                "context": [],
+                "bbox": [],
+                "page_size": [],
+            }
+        )
+        with ZipFile(file, "r") as input_zip:
+            for subfile in [x for x in input_zip.namelist() if "__MACOSX/" not in x]:
+                if subfile.endswith(".pdf"):
+                    with input_zip.open(subfile) as curr_pdf:
+                        file_bytes = curr_pdf.read()
+                        cont, bb, ps = context_bbox_ps(file_bytes)
+                        if len(cont) == 0:
+                            bad_pdf_msg += f"{secure_filename(subfile)}"
+                        else:
+                            predictions[subfile] = {}
+                            bytes_list[subfile] = file_bytes
+                            subfile_dataset = database.predict_dataset(
+                                subfile, questions, cont, bb, ps
+                            )
+                            dataset = concatenate_datasets([dataset, subfile_dataset])
+                else:
+                    bad_pdf_msg += f"{subfile}"
+            # Whole ZIP broken
+            if not len(dataset):
+                return error("Cannot read any files in ZIP!")
+
+            nbest = model.predict(
+                architecture,
+                session_dict[curr_session_id].model,
+                session_dict[curr_session_id].tokenizer,
+                dataset,
+            )
+
+            for row in dataset:
+                file_n = row["title"]
+                predictions[file_n][row["question"]] = get_answer_bbox(
+                    nbest[row["id"]], row["context"], literal_eval(row["bbox"])
                 )
 
-        print("PREDS:", predictions, flush=True)
+            for file_n in predictions.keys():
+                highlighted_doc, answer_locations = highlight(
+                    bytes_list[file_n], predictions[file_n]
+                )
+                print("ANS", json.dumps(answer_locations, indent=2), flush=True)
+                session_dict[curr_session_id].add_pdf(
+                    PDF(file_n, highlighted_doc, None, None, None, answer_locations)
+                )
+        return success(f"{bad_pdf_msg}")
 
-        highlighted_doc, answer_locations = highlight(file_bytes, predictions[filename])
-        session_dict[curr_session_id].add_pdf(PDF(filename, highlighted_doc, None, None, None, answer_locations))
-        return success(f'{bad_pdf_msg}')
-    
-    elif filename.endswith('.zip'):
-        pass
-    
-    return error('Incorrect file type!')
+    return error("Incorrect file type!")
 
-@app.route('/predict/<int:index>', methods=['GET', 'POST'])
+
+@app.route("/predict/<int:index>", methods=["GET", "POST"])
 @login_required
 def predict_render(index):
     curr_session_id = session["session_id"]
@@ -359,17 +474,26 @@ def predict_render(index):
     # pdf bytes, and answer locations to be processed by frontend
     pass
 
+
 # Helper functions
 def error(message):
-    return jsonify({'error': message}), 400
+    return jsonify({"error": message}), 400
+
+
 def success(message):
-    return jsonify({'success': message}), 200
+    return jsonify({"success": message}), 200
+
+
 def round_decimals(coord, places):
-    return (round(coord[0], places),
-            round(coord[1], places),
-            round(coord[2], places),
-            round(coord[3], places),
-            coord[4])
+    return (
+        round(coord[0], places),
+        round(coord[1], places),
+        round(coord[2], places),
+        round(coord[3], places),
+        coord[4],
+    )
+
+
 # Get context, bbox, page size
 def context_bbox_ps(file_bytes):
     with fitz.open(stream=file_bytes, filetype="pdf") as doc:
@@ -380,10 +504,14 @@ def context_bbox_ps(file_bytes):
             text += page.get_text()
             ps[0] = max(ps[0], page.mediabox.x1)
             ps[1] = max(ps[1], page.mediabox.y1)
-            word_info.extend([round_decimals(word[:5], places=2) for word in page.get_text("words")])
+            word_info.extend(
+                [round_decimals(word[:5], places=2) for word in page.get_text("words")]
+            )
 
-    print(f'New annots added -- page_size: {repr(ps)}')
+    print(f"New annots added -- page_size: {repr(ps)}")
     return text, word_info, ps
+
+
 def increment_model_name(filename):
     pattern = r"^(.+)\s+\((\d+)\)$"
     match = re.match(pattern, filename)
@@ -395,5 +523,6 @@ def increment_model_name(filename):
         return f"{filename_before_integer} ({integer_value})"
     return f"{filename} (1)"
 
+
 if __name__ == "__main__":
-    app.run(host='0.0.0.0', port=8102, debug=True) 
+    app.run(host="0.0.0.0", port=8102, debug=True)

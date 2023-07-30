@@ -54,7 +54,7 @@ config = {
     'n_best_size': 10,
     'null_score_diff_threshold': 0.0,
     'gradient_accumulation_steps': 1,
-    'num_train_epochs': 3,
+    'num_train_epochs': 1,
 }
 
 def load_model(architecture, path):

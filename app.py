@@ -378,7 +378,6 @@ def predict_upload():
         return error("You have not selected a model!")
 
     # Saves one or more PDFs to global dict
-    bad_pdf_msg = ""
     if filename.endswith(".pdf"):
         file_bytes = file.read()
         file.close()
@@ -402,9 +401,10 @@ def predict_upload():
         session_dict[curr_session_id].add_pdf(
             PDF(filename, highlighted_doc, None, None, None, answer_locations)
         )
-        return success(f"{bad_pdf_msg}")
+        return success("Prediction success.")
 
     elif filename.endswith(".zip"):
+        bad_pdf_msg = ""
         predictions = {}
         bytes_list = {}
         dataset = Dataset.from_dict(
@@ -455,7 +455,7 @@ def predict_upload():
                 highlighted_doc, answer_locations = highlight(
                     bytes_list[file_n], predictions[file_n]
                 )
-                print("ANS", json.dumps(answer_locations, indent=2), flush=True)
+                print("ANS", file_n, json.dumps(answer_locations, indent=2), flush=True)
                 session_dict[curr_session_id].add_pdf(
                     PDF(file_n, highlighted_doc, None, None, None, answer_locations)
                 )
@@ -463,11 +463,30 @@ def predict_upload():
 
     return error("Incorrect file type!")
 
+@app.route("/predict/render")
+@login_required
+def predict_render():
+    return render_template("predict_render.html")
+
+
 
 @app.route("/predict/<int:index>", methods=["GET", "POST"])
 @login_required
-def predict_render(index):
+def predict_get_pdf(index):
     curr_session_id = session["session_id"]
+    if request.method == "GET":
+        if 0 <= index < session_dict[curr_session_id].len_pdfs():
+            pdf = session_dict[curr_session_id].pdfs[index]
+            if pdf.answers is None:
+                return error("PDF doesn't exist!")
+
+            response = {}
+            response["filename"] = pdf.filename
+            response["pdf_bytes"] = b64encode(pdf.bytes).decode("utf-8")
+            response["answers"] = pdf.answers
+            return jsonify(response), 200
+        return error("PDF doesn't exist!")
+
     # Retreive the the highlighted document located
     # at the index of session_dict
     # Will need to return a JSON object of filename,

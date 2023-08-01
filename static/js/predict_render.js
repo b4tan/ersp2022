@@ -1,26 +1,31 @@
-const bruh = {
-    "Who is the supervisor the intern will report to?": {
-        "top0": {
-            "text": "Subhro Roy",
-            "page_num": 0,
-            "color": [
-                162,
-                196,
-                201
-            ]
-        }
-    },
-    "What is the intern's salary or hourly rate?": {
-        "top0": {
-            "text": "$122,136.00",
-            "page_num": 0,
-            "color": [
-                182,
-                215,
-                168
-            ]
-        }
-    }
+var pdfjsLib = window['pdfjs-dist/build/pdf'];
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
+
+const pdfViewer = new PDFjsViewer($(".pdfjs-viewer"));
+
+function getPDF(index) {
+    fetch(`/predict/${index}`)
+        .then(response => {
+            if (response.ok) {
+                return response.json();
+            }
+            else {
+                console.log(response);
+            }
+        })
+        .then((data) => {
+            const pdfArray = Uint8Array.from(atob(data.pdf_bytes), (c) => c.charCodeAt(0));
+            const filename = data.filename;
+            const answers = data.answers;
+            console.log(filename);
+            console.log(answers);
+            updatePredictionTable(answers);
+
+            pdfViewer.loadDocument(pdfArray)
+                .then(function () {
+                    pdfViewer.setZoom("fit");
+                });
+        })
 }
 
 function updatePredictionTable(prediction) {
@@ -39,4 +44,4 @@ function updatePredictionTable(prediction) {
     }
 }
 
-updatePredictionTable(bruh);
+getPDF(0);

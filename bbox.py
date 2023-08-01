@@ -1,5 +1,4 @@
 import re
-from base64 import b64encode
 from random import choice
 import fitz
 
@@ -96,7 +95,7 @@ def highlight(pdf_bytes, answer_bbox):
 
                 answer_pages[question][k]['text'] = answer_pages[question][k]['text'].rstrip()
 
-    doc_bytes = b64encode(doc.tobytes()).decode('utf-8')
+    doc_bytes = doc.tobytes()
     doc.save('bruh.pdf')
     doc.close()
     return doc_bytes, answer_pages

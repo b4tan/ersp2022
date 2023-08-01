@@ -19,7 +19,6 @@ body {
     background-color: #e8eaed;
     display: flex;
     flex-direction: column;
-    gap: 0px;
     align-items: center;
     justify-content: center;
     overflow: auto;
@@ -49,10 +48,10 @@ body {
 }
 
 #selection-panel {
-    width: 42%;
+    width: 48%;
     height: 87%;
-    margin-right: 4%;
-    margin-left: 4%;
+    margin-right: 2%;
+    margin-left: 2%;
 }
 
 #selectionTable {
@@ -103,10 +102,8 @@ tbody tr:nth-child(even) {
 }
 
 #pdf-container {
-    width: 50%;
+    width: 48%;
     height: 100%;
-}
-
-object {
+    border: none;
     background-color: #e8eaed;
 }

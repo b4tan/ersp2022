@@ -101,6 +101,25 @@ def saveAnnotations(session_id, con, que, ans, bbx, ps, pdf_h):
         return True
     except:
         return False
+    
+def save_model(model_id, architecture, username, datetime, save_path):
+    try:
+        print("SAVING MODEL", flush=True)
+        model = Model(model_id=model_id,
+                      architecture=architecture,
+                      username=username,
+                      datetime=datetime,
+                      save_path=save_path)
+        session.add(model)
+        session.commit()
+        return True
+    except IntegrityError as e:
+        print("IntegrityError during save_model:", e)
+        session.rollback()
+        return False
+    except Exception as e:
+        print("Error:", e)
+        return False
 
 
 def downloadCSV(session_id):
@@ -162,7 +181,10 @@ def predict_dataset(filename, questions, context, bbox, ps):
 
 
 def get_model_names():
-    models = session.query(Model).with_for_update().all()
+    global session
+    session.close()
+    session = Session()
+    models = session.query(Model).all()
     return [item.model_id for item in models]
 
 def find_model(model_id):

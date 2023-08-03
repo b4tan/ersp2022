@@ -15,6 +15,19 @@ services:
     depends_on:
       mysql-db:
         condition: service_healthy
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: celery -A worker.celery worker --loglevel=INFO
+    volumes:
+      - .:/app
+    networks:
+      - backend
+    depends_on:
+      - redis
+      - app
   
   mysql-db:
     image: mysql
@@ -29,6 +42,13 @@ services:
     command: --default-authentication-plugin=mysql_native_password
     ports:
       - "3306:3306"
+    networks:
+      - backend
+
+  redis:
+    image: redis
+    ports:
+      - "6379:6379"
     networks:
       - backend
 

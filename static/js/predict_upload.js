@@ -63,10 +63,6 @@ function upload_questions_and_pdf() {
     });
     Modal.showLoading();
 
-    for (var pair of formData.entries()) {
-        console.log(pair[0]+ ', ' + pair[1]); 
-    }
-
     fetch('/predict/upload', {
         method: 'POST',
         body: formData
@@ -74,9 +70,11 @@ function upload_questions_and_pdf() {
         .then(response => {
             Modal.close();
             if (response.ok) {
-                console.log(response);
+                console.log('Success');
+                window.location.href = '/predict/render';
             }
             else {
+                console.log('Error');
                 console.log(response);
             }
         });

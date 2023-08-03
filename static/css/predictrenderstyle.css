@@ -1,6 +1,6 @@
 :root {
     font-family: 'Inter', sans-serif;
-    --highlight-color: blue;
+    --highlight-color: rgba(255, 255, 255, 0);
 }
 
 @supports (font-variation-settings: normal) {

@@ -1,5 +1,5 @@
 from sqlalchemy import create_engine, Column, String, Integer
-from sqlalchemy.orm import sessionmaker, declarative_base
+from sqlalchemy.orm import sessionmaker, declarative_base, scoped_session
 from sqlalchemy.dialects.mysql import LONGTEXT, TEXT, TINYTEXT, SMALLINT, INTEGER, DATETIME
 from sqlalchemy.exc import IntegrityError
 from flask_login import UserMixin
@@ -47,7 +47,7 @@ Base.metadata.bind = engine
 
 # NOT the same as the session_id.
 # Needed for database manipulation.
-Session = sessionmaker(bind=engine)
+Session = scoped_session(sessionmaker(bind=engine))
 session = Session()
 
 # Creates tables if they don't exist
@@ -161,25 +161,8 @@ def predict_dataset(filename, questions, context, bbox, ps):
     return dataset
 
 
-def save_model(model_id, architecture, username, datetime, save_path):
-    try:
-        model = Model(model_id=model_id,
-                      architecture=architecture,
-                      username=username,
-                      datetime=datetime,
-                      save_path=save_path)
-        session.add(model)
-        session.commit()
-        return True
-    except IntegrityError as e:
-        print("IntegrityError during save_model:", e)
-        session.rollback()
-        return False
-    except:
-        return False
-
 def get_model_names():
-    models = session.query(Model).all()
+    models = session.query(Model).with_for_update().all()
     return [item.model_id for item in models]
 
 def find_model(model_id):
@@ -204,7 +187,7 @@ def get_train_table():
     return [[item.session_id, item.username, item.datetime, item.docs] for item in rows]
 
 def get_predict_table():
-    models = session.query(Model).all()
+    models = session.query(Model).with_for_update().all()
     return [[item.model_id, item.architecture, item.username, item.datetime] for item in models]
 
 def fakeAnnotations():

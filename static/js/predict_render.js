@@ -59,12 +59,22 @@ function updatePredictionTable(prediction) {
         if (color.length > 0) {
             cols[0].style.setProperty('--highlight-color', `rgb(${color[0]}, ${color[1]}, ${color[2]})`);
             row_tr.style.setProperty('--highlight-color', `rgb(${color[0]}, ${color[1]}, ${color[2]})`);
+            row_tr.style.cursor = "pointer";
         }
 
         cols[0].textContent = question;
 
         const ans = prediction[question]["top0"]["text"];
         cols[1].textContent = (ans.length == 0) ? "N/A" : ans
+
+        row_tr.addEventListener("click", function() {
+            const go_to_page = prediction[question]["top0"]["page_num"];
+            console.log(go_to_page);
+            if (go_to_page >= 0) {
+                pdfViewer.scrollToPage(go_to_page + 1);
+            }
+        });
+
         table_body.appendChild(row);
     }
 }

@@ -464,6 +464,17 @@ def predict_get_pdf(index):
             response["answers"] = pdf.answers
             return jsonify(response), 200
         return error("PDF doesn't exist!")
+    
+@app.route("/predict/download_all")
+@login_required
+def predict_get_all():
+    curr_session_id = session["session_id"]
+    buffer = BytesIO()
+    with ZipFile(buffer, 'w') as zip_file:
+        for pdf in session_dict[curr_session_id].pdfs:
+            zip_file.writestr(pdf.filename, pdf.bytes)
+    buffer.seek(0)
+    return send_file(buffer, as_attachment=True, mimetype='application/zip', download_name='highlighted.zip')
 
 
 # Helper functions

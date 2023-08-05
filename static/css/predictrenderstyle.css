@@ -116,7 +116,7 @@ tbody tr:nth-child(even) {
 }
 
 .button,
-.filename {
+#fileName {
     background-color: transparent;
     border: none;
     color: #002053;
@@ -130,7 +130,7 @@ tbody tr:nth-child(even) {
     border-radius: 5px;
 }
 
-.filename {
+#fileName {
     flex: 4;
     display: flex;
     justify-content: center;
@@ -138,7 +138,7 @@ tbody tr:nth-child(even) {
     max-width: 60%;
 }
 
-.filename p {
+#fileName p {
     text-align: center;
     overflow: hidden;
     white-space: nowrap;

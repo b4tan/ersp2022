@@ -509,7 +509,7 @@ def context_bbox_ps(file_bytes):
             word_info.extend(
                 [round_decimals(word[:5], places=2) for word in page.get_text("words")]
             )
-
+    print(repr(text))
     print(f"New annots added -- page_size: {repr(ps)}")
     return text, word_info, ps
 
@@ -524,6 +524,33 @@ def increment_model_name(filename):
             integer_value = int(integer_group) + 1
         return f"{filename_before_integer} ({integer_value})"
     return f"{filename} (1)"
+
+# This function can find the textLayer selection in the
+# pymudpf string, but cannot deal with duplicates
+# It needs more information from the frontend, like perhaps
+# a character index (from textLayer)
+def find_index(original, substring):
+    original_clean = re.sub(r'\s', '', original.lower())
+    substring_clean = re.sub(r'\s', '', substring.lower())
+
+    match = re.search(substring_clean, original_clean)
+    if match:
+        start, end = match.span()
+
+        count = 0
+        original_start = 0
+        original_end = 0
+        for i, char in enumerate(original):
+            if not char.isspace():
+                if count == start:
+                    original_start = i
+                if count == end - 1:
+                    original_end = i
+                    break
+                count += 1
+        return (original_start, original_end + 1)
+    else:
+        return ()
 
 
 if __name__ == "__main__":

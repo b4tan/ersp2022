@@ -11,6 +11,10 @@ let pdfQuestions = null;
 let numEntry = 0;
 let currEntryElement = null;
 
+const Modal = Swal.mixin({
+  heightAuto: false
+})
+
 document.getElementById("downloadButton").addEventListener("click", function() {
   fetch("/annotate/get_all", { method: "GET" })
     .then(response => response.blob())
@@ -62,7 +66,7 @@ async function renderAnnotatePage() {
   if (pdfLoaded) {
     renderAllPages();
   } else {
-    Swal.fire({
+    Modal.fire({
       icon: "error",
       text: "PDF " + currentIndex + " couldn't be found.",
     });
@@ -186,7 +190,7 @@ function push_annotations(index) {
       return response.json();
     })
     .catch((error) => {
-      Swal.fire({ icon: "error", text: error.message });
+      Modal.fire({ icon: "error", text: error.message });
     });
 }
 
@@ -205,7 +209,7 @@ async function nextPDF() {
     await renderAnnotatePage();
   } catch (error) {
     currentIndex--;
-    Swal.fire({
+    Modal.fire({
       title: "There are no more PDFs to annotate.",
       showDenyButton: true,
       confirmButtonText: "Continue",
@@ -265,7 +269,7 @@ function checkCurrEntryFilled() {
     questionInput.value == "" ||
     answerBox.textContent == "Highlight the answer"
   ) {
-    Swal.fire({
+    Modal.fire({
       icon: "error",
       title: "Oops...",
       text: "Please fill up the current entry before adding a new one!",

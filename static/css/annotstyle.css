@@ -42,6 +42,14 @@ body {
   height: 100%;
 }
 
+::-moz-selection { /* Code for Firefox */
+  background: transparent;
+}
+
+::selection {
+  background: transparent;
+}
+
 #pdfContainer {
   overflow: auto;
   border: 1px solid #000000;
@@ -59,8 +67,8 @@ body {
    right: 0;
    bottom: 0;
    overflow: hidden;
-   opacity: 0.1;
    line-height: 1.0;
+   color: transparent;
 }
 
 .textLayer > span{
@@ -78,12 +86,8 @@ body {
 }
 
 .textLayer > span::selection {
-  background-color: yellow;
-  color: black;
-}
-
-.hidden {
-  display: none;
+  background-color: rgb(255, 229, 153);
+  color: transparent;
 }
 
 @keyframes ring-animation {
@@ -118,5 +122,5 @@ body {
   background-color: #3B82F6; 
 }
 .highlighted-text {
-  background-color: rgba(255, 255, 51, 0.3);
+  background-color: rgb(255, 229, 153);
 }

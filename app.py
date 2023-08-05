@@ -26,10 +26,12 @@ import model
 import re
 import json
 from bbox import get_answer_bbox, highlight
+from worker import celery, background_train_and_save
 
 app = Flask(__name__)
 app.logger.setLevel(logging.DEBUG)
 app.config["SECRET_KEY"] = os.urandom(12).hex()
+celery.conf.update(app.config)
 
 login_manager = LoginManager()
 login_manager.init_app(app)
@@ -258,19 +260,12 @@ def get_CSV():
             download_name="annotations.csv",
         )
 
-
-train_lock = False
-print("defining train_lock: ", train_lock, flush=True)
-
-
 @app.route("/train", methods=["GET", "POST"])
 @login_required
 def train():
-    global train_lock
 
     if request.method == "GET":
-        # database.update_docs_and_datetime('dummy_session', 'fake_user', '2023-07-21 01:55:51.812254')
-        # database.fakeAnnotations()
+        database.fakeAnnotations()
 
         train_table = database.get_train_table()
         model_names = database.get_model_names()
@@ -283,44 +278,28 @@ def train():
     session_ids = data.get("session_ids")
     model_id = data.get("model_id")
     architecture = data.get("architecture")
-    curr_session_id = session["session_id"]
 
-    if train_lock:
-        return error("Someone else's model is currently training!")
-
-    train_lock = True
     try:
         existing = database.find_model(model_id)
         while existing is not None:
             model_id = increment_model_name(model_id)
             existing = database.find_model(model_id)
 
-        session_dict[curr_session_id].add_model(architecture)
-        dataset = database.train_dataset(session_ids, architecture)
         path_saved = os.path.join(
             MODELS_DIR,
             f"{secure_filename(model_id)}__{int(datetime.now().timestamp())}",
         )
-        model.train(
+
+        task = background_train_and_save.delay(
             architecture,
-            session_dict[curr_session_id].model,
-            session_dict[curr_session_id].tokenizer,
-            dataset,
+            session_ids,
             path_saved,
+            model_id,
+            current_user.username
         )
-
-        saved = database.save_model(
-            model_id, architecture, current_user.username, datetime.today(), path_saved
-        )
-        if not saved:
-            app.logger.debug(f"Error while saving trained model")
-            raise Exception
-
-        train_lock = False
-        return success("Model training success!")
+        return success('Model training in background!')
     except Exception as e:
         app.logger.debug(f"Error while training: {e}")
-        train_lock = False
         return error("Model training error!")
 
 
@@ -469,7 +448,6 @@ def predict_render():
     return render_template("predict_render.html")
 
 
-
 @app.route("/predict/<int:index>", methods=["GET", "POST"])
 @login_required
 def predict_get_pdf(index):
@@ -486,12 +464,17 @@ def predict_get_pdf(index):
             response["answers"] = pdf.answers
             return jsonify(response), 200
         return error("PDF doesn't exist!")
-
-    # Retreive the the highlighted document located
-    # at the index of session_dict
-    # Will need to return a JSON object of filename,
-    # pdf bytes, and answer locations to be processed by frontend
-    pass
+    
+@app.route("/predict/download_all")
+@login_required
+def predict_get_all():
+    curr_session_id = session["session_id"]
+    buffer = BytesIO()
+    with ZipFile(buffer, 'w') as zip_file:
+        for pdf in session_dict[curr_session_id].pdfs:
+            zip_file.writestr(pdf.filename, pdf.bytes)
+    buffer.seek(0)
+    return send_file(buffer, as_attachment=True, mimetype='application/zip', download_name='highlighted.zip')
 
 
 # Helper functions
@@ -526,7 +509,7 @@ def context_bbox_ps(file_bytes):
             word_info.extend(
                 [round_decimals(word[:5], places=2) for word in page.get_text("words")]
             )
-
+    print(repr(text))
     print(f"New annots added -- page_size: {repr(ps)}")
     return text, word_info, ps
 
@@ -541,6 +524,33 @@ def increment_model_name(filename):
             integer_value = int(integer_group) + 1
         return f"{filename_before_integer} ({integer_value})"
     return f"{filename} (1)"
+
+# This function can find the textLayer selection in the
+# pymudpf string, but cannot deal with duplicates
+# It needs more information from the frontend, like perhaps
+# a character index (from textLayer)
+def find_index(original, substring):
+    original_clean = re.sub(r'\s', '', original.lower())
+    substring_clean = re.sub(r'\s', '', substring.lower())
+
+    match = re.search(substring_clean, original_clean)
+    if match:
+        start, end = match.span()
+
+        count = 0
+        original_start = 0
+        original_end = 0
+        for i, char in enumerate(original):
+            if not char.isspace():
+                if count == start:
+                    original_start = i
+                if count == end - 1:
+                    original_end = i
+                    break
+                count += 1
+        return (original_start, original_end + 1)
+    else:
+        return ()
 
 
 if __name__ == "__main__":

@@ -84,7 +84,7 @@ function trainModel() {
         .then(response => {
             Modal.close();
             if (response.ok) {
-                console.log("Training Sucess");
+                console.log(response);
 
                 Modal.fire({
                     title: "Training success!",
